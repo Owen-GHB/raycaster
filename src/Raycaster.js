@@ -163,6 +163,10 @@ class Raycaster {
       wallX = actualX + perpWallDist * rayDirX;
     }
     
+    // --- fisheye removal ---------------------------------------------
+    const deltaRayAngle = angle - this.playerAngle;   // angle of this ray
+    perpWallDist *= Math.cos(deltaRayAngle);             // project to camera plane
+    
     // Calculate where the wall was hit (for texture coordinate)
     wallX -= Math.floor(wallX);
     
@@ -175,6 +179,15 @@ class Raycaster {
   
   // Render the scene
   render(ctx) {
+    // 1. remember the *logical* angle we must not change
+    const savedAngle = this.playerAngle;
+
+    // 2. if we are rotating, override playerAngle with the *interpolated* one
+    if (this.isMoving && this.currentMove && this.currentMove.type === 'rotate') {
+      const p = this.moveProgress / this.moveFrames;
+      this.playerAngle = this.currentMove.startAngle + this.currentMove.deltaAngle * p;
+    }
+
     // Draw ceiling and floor
     ctx.fillStyle = '#2980b9';
     ctx.fillRect(0, 0, this.width, this.height / 2);
@@ -184,14 +197,8 @@ class Raycaster {
     
     // Cast rays and draw walls
     for (let x = 0; x < this.width; x++) {
-      // Calculate ray angle
-      let rayAngle = this.playerAngle - this.FOV / 2 + (x / this.width) * this.FOV;
-      
-      // If rotating, interpolate angle
-      if (this.isMoving && this.currentMove && this.currentMove.type === 'rotate') {
-        const progress = this.moveProgress / this.moveFrames;
-        rayAngle = this.currentMove.startAngle + this.currentMove.deltaAngle * progress;
-      }
+      // Calculate ray angle using the (possibly interpolated) player angle
+      const rayAngle = this.playerAngle - this.FOV / 2 + (x / this.width) * this.FOV;
       
       // Cast ray
       const ray = this.castRay(rayAngle);
@@ -237,6 +244,9 @@ class Raycaster {
         ctx.fillRect(x, wallTop, 1, wallHeight);
       }
     }
+    
+    // 3. restore logical angle for next update
+    this.playerAngle = savedAngle;
   }
   
   // Render minimap
@@ -301,14 +311,12 @@ class Raycaster {
     
     // Draw player direction as a line
     const dirLength = Math.min(cellWidth, cellHeight) / 2;
-    const dirX = Math.cos(this.playerAngle);
-    const dirY = Math.sin(this.playerAngle);
     
-    // If rotating, interpolate angle
+    // Use the same interpolated angle as in render()
     let actualAngle = this.playerAngle;
     if (this.isMoving && this.currentMove && this.currentMove.type === 'rotate') {
-      const progress = this.moveProgress / this.moveFrames;
-      actualAngle = this.currentMove.startAngle + this.currentMove.deltaAngle * progress;
+      const p = this.moveProgress / this.moveFrames;
+      actualAngle = this.currentMove.startAngle + this.currentMove.deltaAngle * p;
     }
     
     ctx.strokeStyle = '#3498db';
