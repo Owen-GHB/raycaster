@@ -23,7 +23,8 @@ class Raycaster {
     this.playerAngle = 0; // 0 = east, Math.PI/2 = south, Math.PI = west, 3*Math.PI/2 = north
     
     // Collision margin to prevent standing inside walls
-    this.collisionMargin = 0.2; // 0.2 of a cell distance
+    this.collisionMargin = 0.2;
+    this.frontStopDistance = 0.5; // Front-stop distance to prevent zero-distance wall issues
     
     // Movement animation state
     this.isMoving = false;
@@ -72,117 +73,84 @@ class Raycaster {
     return x >= 0 && x < this.map.length && y >= 0 && y < this.map[0].length;
   }
   
-  // Cast a ray and return distance to wall
-  castRay(angle) {
-    // Normalize angle
-    angle = angle % (2 * Math.PI);
-    if (angle < 0) angle += 2 * Math.PI;
-    
-    // Ray direction
-    const rayDirX = Math.cos(angle);
-    const rayDirY = Math.sin(angle);
-    
-    // Player's current map square (center of the grid cell)
-    const playerCenterX = this.playerX + 0.5;
-    const playerCenterY = this.playerY + 0.5;
-    
-    // If moving, calculate intermediate position
-    let actualX = playerCenterX;
-    let actualY = playerCenterY;
-    
-    if (this.isMoving && this.currentMove) {
-      const progress = this.moveProgress / this.moveFrames;
-      switch (this.currentMove.type) {
-        case 'move':
-          actualX = playerCenterX + this.currentMove.dx * progress;
-          actualY = playerCenterY + this.currentMove.dy * progress;
-          break;
-        case 'rotate':
-          // For rotation, we use the current angle
-          break;
-      }
+// Cast a ray and return distance to wall
+castRay(angle) {
+  // ---------- normalise angle ----------
+  angle = angle % (2 * Math.PI);
+  if (angle < 0) angle += 2 * Math.PI;
+  const rayDirX = Math.cos(angle);
+  const rayDirY = Math.sin(angle);
+
+  // ---------- ray origin ----------
+  let actualX = this.playerX + 0.5;
+  let actualY = this.playerY + 0.5;
+
+  if (this.isMoving && this.currentMove) {
+    const p = this.moveProgress / this.moveFrames;
+    if (this.currentMove.type === 'move') {
+      actualX += this.currentMove.dx * p;
+      actualY += this.currentMove.dy * p;
     }
-    
-    // Step back along the ray direction to ensure we're not inside a wall
-    actualX = actualX - this.collisionMargin * Math.cos(angle);
-    actualY = actualY - this.collisionMargin * Math.sin(angle);
-    
-    let mapX = Math.floor(actualX);
-    let mapY = Math.floor(actualY);
-    
-    // Length of ray from current position to next x or y-side
-    let deltaDistX = Math.abs(1 / rayDirX);
-    let deltaDistY = Math.abs(1 / rayDirY);
-    
-    // Direction to step in x or y direction (either +1 or -1)
-    let stepX, stepY;
-    
-    // Length of ray from one side to next in map
-    let sideDistX, sideDistY;
-    
-    // Calculate step and initial sideDist
-    if (rayDirX < 0) {
-      stepX = -1;
-      sideDistX = (actualX - mapX) * deltaDistX;
-    } else {
-      stepX = 1;
-      sideDistX = (mapX + 1.0 - actualX) * deltaDistX;
-    }
-    
-    if (rayDirY < 0) {
-      stepY = -1;
-      sideDistY = (actualY - mapY) * deltaDistY;
-    } else {
-      stepY = 1;
-      sideDistY = (mapY + 1.0 - actualY) * deltaDistY;
-    }
-    
-    // Perform DDA (Digital Differential Analysis)
-    let hit = 0; // Was there a wall hit?
-    let side; // Was a NS or a EW wall hit?
-    let wallX; // Where exactly the wall was hit (for texture mapping)
-    
-    while (hit === 0) {
-      // Jump to next map square, either in x-direction, or in y-direction
-      if (sideDistX < sideDistY) {
-        sideDistX += deltaDistX;
-        mapX += stepX;
-        side = 0;
-      } else {
-        sideDistY += deltaDistY;
-        mapY += stepY;
-        side = 1;
-      }
-      
-      // Check if ray has hit a wall or out of bounds
-      if (!this.isInBounds(mapX, mapY) || this.map[mapX][mapY] > 0) {
-        hit = 1;
-      }
-    }
-    
-    // Calculate distance projected on camera direction
-    let perpWallDist;
-    if (side === 0) {
-      perpWallDist = (mapX - actualX + (1 - stepX) / 2) / rayDirX;
-      wallX = actualY + perpWallDist * rayDirY;
-    } else {
-      perpWallDist = (mapY - actualY + (1 - stepY) / 2) / rayDirY;
-      wallX = actualX + perpWallDist * rayDirX;
-    }
-    
-    // --- fisheye removal ---------------------------------------------
-    const deltaRayAngle = angle - this.playerAngle;   // angle of this ray
-    perpWallDist *= Math.cos(deltaRayAngle);             // project to camera plane
-    
-    // Calculate where the wall was hit (for texture coordinate)
-    wallX -= Math.floor(wallX);
-    
-    return {
-      distance: perpWallDist,
-      side: side,
-      wallX: wallX
-    };
   }
+
+  // safety offsets
+  actualX -= this.collisionMargin * Math.cos(angle);
+  actualY -= this.collisionMargin * Math.sin(angle);
+  actualX -= this.frontStopDistance * Math.cos(this.playerAngle);
+  actualY -= this.frontStopDistance * Math.sin(this.playerAngle);
+
+  // ---------- DDA ----------
+  let mapX = Math.floor(actualX);
+  let mapY = Math.floor(actualY);
+  const deltaDistX = Math.abs(1 / rayDirX);
+  const deltaDistY = Math.abs(1 / rayDirY);
+
+  let stepX, stepY, sideDistX, sideDistY;
+  if (rayDirX < 0) { stepX = -1; sideDistX = (actualX - mapX) * deltaDistX; }
+  else { stepX = 1; sideDistX = (mapX + 1 - actualX) * deltaDistX; }
+  if (rayDirY < 0) { stepY = -1; sideDistY = (actualY - mapY) * deltaDistY; }
+  else { stepY = 1; sideDistY = (mapY + 1 - actualY) * deltaDistY; }
+
+  let hit = 0, side;
+  while (hit === 0) {
+    if (sideDistX < sideDistY) { sideDistX += deltaDistX; mapX += stepX; side = 0; }
+    else { sideDistY += deltaDistY; mapY += stepY; side = 1; }
+    if (!this.isInBounds(mapX, mapY) || this.map[mapX][mapY] > 0) hit = 1;
+  }
+
+  // ---------- distance ----------
+  const perpWallDist = (side === 0)
+    ? (mapX - actualX + (1 - stepX) / 2) / rayDirX
+    : (mapY - actualY + (1 - stepY) / 2) / rayDirY;
+
+  // ---------- texture coordinate (pushed + nudged) ----------
+  const pushBack = 0.08;
+  const wolfOffset = 0.00125;
+
+  let hitX, hitY;
+  if (side === 0) { // EW wall
+    hitX = mapX + (1 - stepX) / 2;
+    hitY = actualY + perpWallDist * rayDirY;
+  } else { // NS wall
+    hitX = actualX + perpWallDist * rayDirX;
+    hitY = mapY + (1 - stepY) / 2;
+  }
+
+  hitX += wolfOffset * rayDirX; // half-texel **into** the tile
+  hitY += wolfOffset * rayDirY;
+
+  // apply push-back after the nudge
+  hitX -= pushBack * rayDirX;
+  hitY -= pushBack * rayDirY;
+
+  let wallX = (side === 0) ? hitY : hitX;
+  wallX -= Math.floor(wallX); // 0-1
+
+  // ---------- fisheye removal ----------
+  const distCorrected = perpWallDist * Math.cos(angle - this.playerAngle);
+
+  return { distance: distCorrected, side: side, wallX: wallX };
+}
   
   // Render the scene
   render(ctx) {
@@ -223,6 +191,9 @@ class Raycaster {
       if (this.textureLoaded && this.wallTexture) {
         // Calculate texture coordinate
         let texX = Math.floor(ray.wallX * this.wallTexture.width);
+        // ----- Wolf-style per-slice quantisation -----
+        const texelPerSlice = this.wallTexture.width / (this.width / 1);
+        texX = Math.round(texX / texelPerSlice) * texelPerSlice;
         if ((ray.side === 0 && Math.cos(rayAngle) > 0) || 
             (ray.side === 1 && Math.sin(rayAngle) < 0)) {
           texX = this.wallTexture.width - texX - 1;
