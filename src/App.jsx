@@ -1,20 +1,23 @@
 import { h } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import Raycaster from './Raycaster';
+import Game from './Game';
+import Controls from './controls';
 
 export default function App() {
   const canvasRef = useRef(null);
-  const raycasterRef = useRef(null);
+  const gameRef = useRef(null);
+  const controlsRef = useRef(null);
   const animationRef = useRef(null);
   const lastFrameTimeRef = useRef(null);
 
-  // Initialize raycaster and start rendering
+  // Initialize game and controls
   useEffect(() => {
     const canvas = canvasRef.current;
     canvas.width = 800;
     canvas.height = 600;
     
-    raycasterRef.current = new Raycaster(canvas.width, canvas.height);
+    gameRef.current = new Game(canvas.width, canvas.height);
+    controlsRef.current = new Controls();
     
     // Focus the canvas to capture keyboard events
     canvas.focus();
@@ -29,19 +32,19 @@ export default function App() {
       lastFrameTimeRef.current = timestamp;
       
       const ctx = canvas.getContext('2d');
-      const raycaster = raycasterRef.current;
+      const game = gameRef.current;
       
-      // Update raycaster (process movement animations)
-      raycaster.update(deltaTime);
+      // Update game (process movement animations)
+      game.update(deltaTime);
       
       // Clear canvas
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       
       // Render scene
-      raycaster.render(ctx);
+      game.render(ctx);
       
       // Render minimap
-      raycaster.renderMinimap(ctx, canvas.width - 150, 10, 140, 140);
+      game.renderMinimap(ctx, canvas.width - 150, 10, 140, 140);
       
       // Continue animation loop
       animationRef.current = requestAnimationFrame(gameLoop);
@@ -61,28 +64,11 @@ export default function App() {
 
   // Handle keyboard input
   const handleKeyDown = (e) => {
-    const raycaster = raycasterRef.current;
-    if (!raycaster) return;
+    const game = gameRef.current;
+    const controls = controlsRef.current;
+    if (!game || !controls) return;
     
-    // Prevent default behavior for arrow keys to avoid scrolling
-    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
-      e.preventDefault();
-    }
-    
-    switch (e.key) {
-      case 'ArrowUp':
-        raycaster.queueMoveForward();
-        break;
-      case 'ArrowDown':
-        raycaster.queueMoveBackward();
-        break;
-      case 'ArrowLeft':
-        raycaster.queueTurnLeft();
-        break;
-      case 'ArrowRight':
-        raycaster.queueTurnRight();
-        break;
-    }
+    controls.handleKeyDown(e, game.player);
   };
 
   return (
