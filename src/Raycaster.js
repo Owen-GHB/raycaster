@@ -22,6 +22,9 @@ class Raycaster {
     this.playerY = 1;
     this.playerAngle = 0; // 0 = east, Math.PI/2 = south, Math.PI = west, 3*Math.PI/2 = north
     
+    // Collision margin to prevent standing inside walls
+    this.collisionMargin = 0.2; // 0.2 of a cell distance
+    
     // Movement animation state
     this.isMoving = false;
     this.moveProgress = 0;
@@ -99,6 +102,10 @@ class Raycaster {
           break;
       }
     }
+    
+    // Step back along the ray direction to ensure we're not inside a wall
+    actualX = actualX - this.collisionMargin * Math.cos(angle);
+    actualY = actualY - this.collisionMargin * Math.sin(angle);
     
     let mapX = Math.floor(actualX);
     let mapY = Math.floor(actualY);
@@ -380,6 +387,29 @@ class Raycaster {
     this.currentMove = null;
   }
   
+  // Check if a position with margin is valid (not inside a wall)
+  isPositionValidWithMargin(x, y) {
+    // Check the four corners of the margin box
+    const halfMargin = this.collisionMargin / 2;
+    const corners = [
+      { x: x - halfMargin, y: y - halfMargin },  // top-left
+      { x: x + halfMargin, y: y - halfMargin },  // top-right
+      { x: x - halfMargin, y: y + halfMargin },  // bottom-left
+      { x: x + halfMargin, y: y + halfMargin }   // bottom-right
+    ];
+    
+    // Check if any corner is inside a wall or out of bounds
+    for (const corner of corners) {
+      const mapX = Math.floor(corner.x);
+      const mapY = Math.floor(corner.y);
+      if (!this.isInBounds(mapX, mapY) || this.map[mapX][mapY] > 0) {
+        return false;
+      }
+    }
+    
+    return true;
+  }
+  
   // Queue move forward command
   queueMoveForward() {
     const dx = Math.round(Math.cos(this.playerAngle));
@@ -387,8 +417,10 @@ class Raycaster {
     const newX = this.playerX + dx;
     const newY = this.playerY + dy;
     
-    // Check for collisions (simple check)
-    if (this.isInBounds(newX, newY) && this.map[newX][newY] === 0) {
+    // Check for collisions with margin
+    const newCenterX = newX + 0.5;
+    const newCenterY = newY + 0.5;
+    if (this.isPositionValidWithMargin(newCenterX, newCenterY)) {
       this.commandBuffer.push({
         type: 'move',
         dx: dx,
@@ -404,8 +436,10 @@ class Raycaster {
     const newX = this.playerX + dx;
     const newY = this.playerY + dy;
     
-    // Check for collisions (simple check)
-    if (this.isInBounds(newX, newY) && this.map[newX][newY] === 0) {
+    // Check for collisions with margin
+    const newCenterX = newX + 0.5;
+    const newCenterY = newY + 0.5;
+    if (this.isPositionValidWithMargin(newCenterX, newCenterY)) {
       this.commandBuffer.push({
         type: 'move',
         dx: dx,
