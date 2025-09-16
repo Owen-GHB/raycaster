@@ -1,8 +1,7 @@
 // Rendering logic for the raycaster
 
-import { grid, horizontalWalls, verticalWalls } from './map.js';
-import Raycaster from './raycaster.js';
 import { GAME_CONSTANTS } from './constants.js';
+import Raycaster from './raycaster.js';
 
 // Use the explosion factor from constants
 const EXPLOSION_FACTOR = GAME_CONSTANTS.EXPLOSION_FACTOR;
@@ -37,6 +36,20 @@ class Renderer {
   
   // Render the scene
   render(ctx, playerX, playerY, playerAngle, isMoving, currentMove, moveProgress) {
+    // Convert player coordinates from original to exploded grid for raycasting
+    const explodedPlayerX = playerX * EXPLOSION_FACTOR;
+    const explodedPlayerY = playerY * EXPLOSION_FACTOR;
+    
+    // If moving, adjust movement deltas to exploded coordinates
+    let adjustedCurrentMove = currentMove;
+    if (isMoving && currentMove && currentMove.type === 'move') {
+      adjustedCurrentMove = {
+        ...currentMove,
+        dx: currentMove.dx * EXPLOSION_FACTOR,
+        dy: currentMove.dy * EXPLOSION_FACTOR
+      };
+    }
+
     // If moving, calculate intermediate angle
     let actualAngle = playerAngle;
     if (isMoving && currentMove && currentMove.type === 'rotate') {
@@ -57,7 +70,7 @@ class Renderer {
       const rayAngle = actualAngle - GAME_CONSTANTS.FOV / 2 + (x / this.width) * GAME_CONSTANTS.FOV;
       
       // Cast ray with movement interpolation
-      const ray = Raycaster.castRay(playerX, playerY, actualAngle, rayAngle, isMoving, currentMove, moveProgress);
+      const ray = Raycaster.castRay(explodedPlayerX, explodedPlayerY, actualAngle, rayAngle, isMoving, adjustedCurrentMove, moveProgress);
       
       // Avoid division by zero or very small numbers
       if (ray.distance <= 0.001) continue;

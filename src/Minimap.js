@@ -1,10 +1,7 @@
 // Minimap component
 
 import { GAME_CONSTANTS } from './constants.js';
-import { grid, horizontalWalls, verticalWalls, unexplodeCoordinate } from './map.js';
-
-// Use the explosion factor from constants
-const EXPLOSION_FACTOR = GAME_CONSTANTS.EXPLOSION_FACTOR;
+import { originalGrid, originalHorizontalWalls, originalVerticalWalls } from './map.js';
 
 class Minimap {
   constructor(width, height) {
@@ -24,43 +21,25 @@ class Minimap {
     ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
     ctx.fillRect(0, 0, this.width, this.height);
     
-    // Draw grid cells (convert from exploded grid to original grid)
+    // Draw grid cells (using original grid directly)
     for (let i = 0; i < originalMapWidth; i++) {
       for (let j = 0; j < originalMapHeight; j++) {
-        // Check if any cell in the exploded grid section is a wall
-        let isWall = false;
-        for (let ei = i * EXPLOSION_FACTOR; ei < (i + 1) * EXPLOSION_FACTOR && !isWall; ei++) {
-          for (let ej = j * EXPLOSION_FACTOR; ej < (j + 1) * EXPLOSION_FACTOR && !isWall; ej++) {
-            if (ei < grid.length && ej < grid[0].length && grid[ei][ej] === 1) {
-              isWall = true;
-            }
-          }
-        }
-        
-        if (isWall) {
+        // Check if the original grid cell is a wall
+        if (originalGrid[i][j] === 1) {
           ctx.fillStyle = '#e74c3c';
           ctx.fillRect(i * cellWidth, j * cellHeight, cellWidth, cellHeight);
         }
       }
     }
     
-    // Draw horizontal walls (convert from exploded walls to original walls)
+    // Draw horizontal walls (using original walls directly)
     ctx.strokeStyle = '#e74c3c';
     ctx.lineWidth = 3;
     // Horizontal walls are between rows, so we have 9 rows for 8 grid rows
     for (let j = 0; j <= originalMapHeight; j++) {
       for (let i = 0; i < originalMapWidth; i++) {
-        // Check if any cell in the exploded wall section is a wall
-        let isWall = false;
-        for (let ei = i * EXPLOSION_FACTOR; ei < (i + 1) * EXPLOSION_FACTOR && !isWall; ei++) {
-          for (let ej = j * EXPLOSION_FACTOR; ej < j * EXPLOSION_FACTOR + 2 && !isWall; ej++) {
-            if (ej < horizontalWalls.length && ei < horizontalWalls[0].length && horizontalWalls[ej][ei] === 1) {
-              isWall = true;
-            }
-          }
-        }
-        
-        if (isWall) {
+        // Check if the original horizontal wall is present
+        if (originalHorizontalWalls[j][i] === 1) {
           ctx.beginPath();
           ctx.moveTo(i * cellWidth, j * cellHeight);
           ctx.lineTo((i + 1) * cellWidth, j * cellHeight);
@@ -69,20 +48,11 @@ class Minimap {
       }
     }
     
-    // Draw vertical walls (convert from exploded walls to original walls)
+    // Draw vertical walls (using original walls directly)
     for (let j = 0; j < originalMapHeight; j++) {
       for (let i = 0; i <= originalMapWidth; i++) {
-        // Check if any cell in the exploded wall section is a wall
-        let isWall = false;
-        for (let ei = i * EXPLOSION_FACTOR; ei < i * EXPLOSION_FACTOR + 2 && !isWall; ei++) {
-          for (let ej = j * EXPLOSION_FACTOR; ej < (j + 1) * EXPLOSION_FACTOR && !isWall; ej++) {
-            if (ej < verticalWalls.length && ei < verticalWalls[0].length && verticalWalls[ej][ei] === 1) {
-              isWall = true;
-            }
-          }
-        }
-        
-        if (isWall) {
+        // Check if the original vertical wall is present
+        if (originalVerticalWalls[j][i] === 1) {
           ctx.beginPath();
           ctx.moveTo(i * cellWidth, j * cellHeight);
           ctx.lineTo(i * cellWidth, (j + 1) * cellHeight);
@@ -107,11 +77,9 @@ class Minimap {
       ctx.stroke();
     }
     
-    // Draw player (convert from exploded coordinates to original coordinates)
-    const originalPlayerX = unexplodeCoordinate(playerX);
-    const originalPlayerY = unexplodeCoordinate(playerY);
-    const playerCenterX = originalPlayerX + 0.5;
-    const playerCenterY = originalPlayerY + 0.5;
+    // Draw player (player coordinates are now in original grid coordinates)
+    const playerCenterX = playerX + 0.5;
+    const playerCenterY = playerY + 0.5;
     
     // If moving, calculate intermediate position
     let actualX = playerCenterX;
@@ -119,11 +87,8 @@ class Minimap {
     
     if (isMoving && currentMove && currentMove.type === 'move') {
       const progress = moveProgress / GAME_CONSTANTS.MOVE_FRAMES;
-      // Convert dx/dy back to original scale for minimap
-      const originalDx = unexplodeCoordinate(currentMove.dx);
-      const originalDy = unexplodeCoordinate(currentMove.dy);
-      actualX = playerCenterX + originalDx * progress;
-      actualY = playerCenterY + originalDy * progress;
+      actualX = playerCenterX + currentMove.dx * progress;
+      actualY = playerCenterY + currentMove.dy * progress;
     }
     
     const playerScreenX = actualX * cellWidth;

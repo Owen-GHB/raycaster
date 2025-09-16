@@ -1,16 +1,13 @@
 // Player state and physics
 
-import { grid, horizontalWalls, verticalWalls } from './map.js';
+import { originalGrid, originalHorizontalWalls, originalVerticalWalls } from './map.js';
 import { GAME_CONSTANTS } from './constants.js';
-
-// Use the explosion factor from constants
-const EXPLOSION_FACTOR = GAME_CONSTANTS.EXPLOSION_FACTOR;
 
 class Player {
   constructor() {
-    // Player position (grid-based) - now in exploded grid coordinates
-    this.x = 1 * EXPLOSION_FACTOR;
-    this.y = 1 * EXPLOSION_FACTOR;
+    // Player position (grid-based) - now in original grid coordinates
+    this.x = 1;
+    this.y = 1;
     this.angle = 0; // 0 = east, Math.PI/2 = south, Math.PI = west, 3*Math.PI/2 = north
     
     // Movement animation state
@@ -26,39 +23,82 @@ class Player {
   
   // Check if coordinates are within map bounds
   isInBounds(x, y) {
-    return x >= 0 && x < grid.length && y >= 0 && y < grid[0].length;
+    return x >= 0 && x < originalGrid.length && y >= 0 && y < originalGrid[0].length;
   }
   
-  // Check if a position with margin is valid (not inside a wall)
-  isPositionValidWithMargin(x, y) {
-    // Check the four corners of the margin box
-    const halfMargin = (GAME_CONSTANTS.COLLISION_MARGIN * EXPLOSION_FACTOR) / 2;
-    const corners = [
-      { x: x - halfMargin, y: y - halfMargin },  // top-left
-      { x: x + halfMargin, y: y - halfMargin },  // top-right
-      { x: x - halfMargin, y: y + halfMargin },  // bottom-left
-      { x: x + halfMargin, y: y + halfMargin }   // bottom-right
-    ];
+  // Check if a position is valid (not inside a wall or out of bounds)
+  isPositionValid(x, y) {
+    // Check if the position is out of bounds or inside a wall
+    return this.isInBounds(x, y) && originalGrid[x][y] === 0;
+  }
+  
+  // Check if a move is valid (not into a wall, thin wall, or out of bounds)
+  isMoveValid(fromX, fromY, toX, toY) {
+    // First check if the target position is valid (not out of bounds or inside a thick wall)
+    if (!this.isPositionValid(toX, toY)) {
+      return false;
+    }
     
-    // Check if any corner is inside a wall or out of bounds
-    for (const corner of corners) {
-      const mapX = Math.floor(corner.x);
-      const mapY = Math.floor(corner.y);
-      // Treat out of bounds as walls
-      if (!this.isInBounds(mapX, mapY) || grid[mapX][mapY] > 0) {
-        return false;
-      }
+    // Check for thin wall collisions
+    // Horizontal wall check (moving vertically)
+    if (this.isHorizontalWallBlocking(fromX, fromY, toX, toY)) {
+      return false;
+    }
+    
+    // Vertical wall check (moving horizontally)
+    if (this.isVerticalWallBlocking(fromX, fromY, toX, toY)) {
+      return false;
     }
     
     return true;
+  }
+  
+  // Check for horizontal wall collision when moving between grid squares
+  // Returns true if there's a wall blocking the movement
+  isHorizontalWallBlocking(currentX, currentY, targetX, targetY) {
+    // Only check if moving vertically (y coordinate changes)
+    if (currentY === targetY) return false;
+    
+    // Determine which horizontal wall to check
+    // If moving down (targetY > currentY), check the wall below current square
+    // If moving up (targetY < currentY), check the wall above current square
+    const wallRow = targetY > currentY ? currentY + 1 : currentY;
+    
+    // Check if the wall exists (within bounds and is a wall)
+    if (wallRow >= 0 && wallRow < originalHorizontalWalls.length && 
+        currentX >= 0 && currentX < originalHorizontalWalls[0].length) {
+      return originalHorizontalWalls[wallRow][currentX] === 1;
+    }
+    
+    return false; // No wall blocking (out of bounds)
+  }
+  
+  // Check for vertical wall collision when moving between grid squares
+  // Returns true if there's a wall blocking the movement
+  isVerticalWallBlocking(currentX, currentY, targetX, targetY) {
+    // Only check if moving horizontally (x coordinate changes)
+    if (currentX === targetX) return false;
+    
+    // Determine which vertical wall to check
+    // If moving right (targetX > currentX), check the wall to the right of current square
+    // If moving left (targetX < currentX), check the wall to the left of current square
+    const wallCol = targetX > currentX ? currentX + 1 : currentX;
+    
+    // Check if the wall exists (within bounds and is a wall)
+    if (currentY >= 0 && currentY < originalVerticalWalls.length && 
+        wallCol >= 0 && wallCol < originalVerticalWalls[0].length) {
+      return originalVerticalWalls[currentY][wallCol] === 1;
+    }
+    
+    return false; // No wall blocking (out of bounds)
   }
   
   // Queue move forward command
   queueMoveForward() {
     this.commandBuffer.push({
       type: 'move',
-      dx: Math.round(Math.cos(this.angle)) * EXPLOSION_FACTOR,
-      dy: Math.round(Math.sin(this.angle)) * EXPLOSION_FACTOR,
+      dx: Math.round(Math.cos(this.angle)),
+      dy: Math.round(Math.sin(this.angle)),
       direction: 'forward'
     });
   }
@@ -67,8 +107,8 @@ class Player {
   queueMoveBackward() {
     this.commandBuffer.push({
       type: 'move',
-      dx: -Math.round(Math.cos(this.angle)) * EXPLOSION_FACTOR,
-      dy: -Math.round(Math.sin(this.angle)) * EXPLOSION_FACTOR,
+      dx: -Math.round(Math.cos(this.angle)),
+      dy: -Math.round(Math.sin(this.angle)),
       direction: 'backward'
     });
   }
@@ -146,24 +186,18 @@ class Player {
       // Calculate new position based on current position and angle
       let dx, dy;
       if (command.direction === 'forward') {
-        dx = Math.round(Math.cos(this.angle)) * EXPLOSION_FACTOR;
-        dy = Math.round(Math.sin(this.angle)) * EXPLOSION_FACTOR;
+        dx = Math.round(Math.cos(this.angle));
+        dy = Math.round(Math.sin(this.angle));
       } else { // backward
-        dx = -Math.round(Math.cos(this.angle)) * EXPLOSION_FACTOR;
-        dy = -Math.round(Math.sin(this.angle)) * EXPLOSION_FACTOR;
+        dx = -Math.round(Math.cos(this.angle));
+        dy = -Math.round(Math.sin(this.angle));
       }
       
       const newX = this.x + dx;
       const newY = this.y + dy;
       
-      // Check if move is valid (considering walls)
-      // Center the player within the exploded cell
-      const currentCenterX = this.x + (EXPLOSION_FACTOR / 2);
-      const currentCenterY = this.y + (EXPLOSION_FACTOR / 2);
-      const newCenterX = newX + (EXPLOSION_FACTOR / 2);
-      const newCenterY = newY + (EXPLOSION_FACTOR / 2);
-      
-      if (this.isPositionValidWithMargin(newCenterX, newCenterY)) {
+      // Check if move is valid (not into a wall, thin wall, or out of bounds)
+      if (this.isMoveValid(this.x, this.y, newX, newY)) {
         // Update command with validated dx/dy and start move
         const validatedCommand = {
           ...command,

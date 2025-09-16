@@ -3,7 +3,7 @@
 import { GAME_CONSTANTS } from './constants.js';
 
 // Grid cells (8x8) - represents open spaces (0) or blockages (1)
-const originalGrid = [
+export const originalGrid = [
   [0, 0, 0, 0, 0, 0, 0, 0],
   [0, 0, 0, 0, 0, 0, 0, 0],
   [0, 0, 0, 0, 0, 0, 0, 0],
@@ -16,7 +16,7 @@ const originalGrid = [
 
 // Horizontal walls (between rows, so 9x8)
 // Index [y][x] represents a horizontal wall above grid cell [y][x]
-const originalHorizontalWalls = [
+export const originalHorizontalWalls = [
   [0, 0, 0, 0, 0, 0, 0, 0], // top of row 0
   [0, 0, 0, 0, 0, 0, 0, 0], // top of row 1
   [0, 0, 0, 0, 0, 0, 0, 0], // top of row 2
@@ -30,7 +30,7 @@ const originalHorizontalWalls = [
 
 // Vertical walls (between columns, so 8x9)
 // Index [y][x] represents a vertical wall to the left of grid cell [y][x]
-const originalVerticalWalls = [
+export const originalVerticalWalls = [
   [0, 0, 0, 0, 1, 0, 0, 0, 0], // left of col 0
   [0, 0, 0, 0, 1, 0, 0, 0, 0], // left of col 1
   [0, 0, 0, 0, 1, 0, 0, 0, 0], // left of col 2
@@ -42,7 +42,7 @@ const originalVerticalWalls = [
 ];
 
 // Function to explode a grid by the explosion factor
-function explodeGrid(originalGrid) {
+export function explodeGrid(originalGrid) {
   const EXPLOSION_FACTOR = GAME_CONSTANTS.EXPLOSION_FACTOR;
   const originalRows = originalGrid.length;
   const originalCols = originalGrid[0].length;
@@ -70,7 +70,7 @@ function explodeGrid(originalGrid) {
 }
 
 // Function to explode walls horizontally
-function explodeHorizontalWalls(originalWalls) {
+export function explodeHorizontalWalls(originalWalls) {
   const EXPLOSION_FACTOR = GAME_CONSTANTS.EXPLOSION_FACTOR;
   const originalRows = originalWalls.length;
   const originalCols = originalWalls[0].length;
@@ -101,7 +101,7 @@ function explodeHorizontalWalls(originalWalls) {
 }
 
 // Function to explode walls vertically
-function explodeVerticalWalls(originalWalls) {
+export function explodeVerticalWalls(originalWalls) {
   const EXPLOSION_FACTOR = GAME_CONSTANTS.EXPLOSION_FACTOR;
   const originalRows = originalWalls.length;
   const originalCols = originalWalls[0].length;
@@ -130,11 +130,6 @@ function explodeVerticalWalls(originalWalls) {
   
   return explodedWalls;
 }
-
-// Export the exploded grids
-export const grid = explodeGrid(originalGrid);
-export const horizontalWalls = explodeHorizontalWalls(originalHorizontalWalls);
-export const verticalWalls = explodeVerticalWalls(originalVerticalWalls);
 
 // Utility function to convert exploded grid coordinates back to original grid coordinates
 export function unexplodeCoordinate(explodedCoord) {

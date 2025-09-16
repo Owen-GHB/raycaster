@@ -1,10 +1,15 @@
 // Raycasting logic
 
-import { grid, horizontalWalls, verticalWalls } from './map.js';
+import { originalGrid, originalHorizontalWalls, originalVerticalWalls, explodeGrid, explodeHorizontalWalls, explodeVerticalWalls } from './map.js';
 import { GAME_CONSTANTS } from './constants.js';
 
 // Use the explosion factor from constants
 const EXPLOSION_FACTOR = GAME_CONSTANTS.EXPLOSION_FACTOR;
+
+// Explode the grids for local use
+const grid = explodeGrid(originalGrid);
+const horizontalWalls = explodeHorizontalWalls(originalHorizontalWalls);
+const verticalWalls = explodeVerticalWalls(originalVerticalWalls);
 
 class Raycaster {
   // Cast a ray and return distance to wall
