@@ -1,6 +1,6 @@
 // Raycasting logic
 
-import mapData from './map.js';
+import { grid } from './map.js';
 import { GAME_CONSTANTS } from './constants.js';
 
 class Raycaster {
@@ -48,7 +48,8 @@ class Raycaster {
     while (hit === 0) {
       if (sideDistX < sideDistY) { sideDistX += deltaDistX; mapX += stepX; side = 0; }
       else { sideDistY += deltaDistY; mapY += stepY; side = 1; }
-      if (!Raycaster.isInBounds(mapX, mapY) || mapData[mapX][mapY] > 0) hit = 1;
+      // Treat out of bounds as walls
+      if (!Raycaster.isInBounds(mapX, mapY) || grid[mapX][mapY] > 0) hit = 1;
     }
 
     // ---------- distance ----------
@@ -87,7 +88,7 @@ class Raycaster {
   
   // Check if coordinates are within map bounds
   static isInBounds(x, y) {
-    return x >= 0 && x < mapData.length && y >= 0 && y < mapData[0].length;
+    return x >= 0 && x < grid.length && y >= 0 && y < grid[0].length;
   }
 }
 

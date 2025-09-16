@@ -1,6 +1,6 @@
 // Player state and physics
 
-import mapData from './map.js';
+import { grid } from './map.js';
 import { GAME_CONSTANTS } from './constants.js';
 
 class Player {
@@ -23,7 +23,7 @@ class Player {
   
   // Check if coordinates are within map bounds
   isInBounds(x, y) {
-    return x >= 0 && x < mapData.length && y >= 0 && y < mapData[0].length;
+    return x >= 0 && x < grid.length && y >= 0 && y < grid[0].length;
   }
   
   // Check if a position with margin is valid (not inside a wall)
@@ -41,7 +41,8 @@ class Player {
     for (const corner of corners) {
       const mapX = Math.floor(corner.x);
       const mapY = Math.floor(corner.y);
-      if (!this.isInBounds(mapX, mapY) || mapData[mapX][mapY] > 0) {
+      // Treat out of bounds as walls
+      if (!this.isInBounds(mapX, mapY) || grid[mapX][mapY] > 0) {
         return false;
       }
     }

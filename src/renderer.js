@@ -1,6 +1,6 @@
 // Rendering logic for the raycaster
 
-import mapData from './map.js';
+import { grid, horizontalWalls, verticalWalls } from './map.js';
 import Raycaster from './raycaster.js';
 import { GAME_CONSTANTS } from './constants.js';
 
@@ -107,8 +107,8 @@ class Renderer {
   
   // Render minimap
   renderMinimap(ctx, playerX, playerY, playerAngle, isMoving, currentMove, moveProgress, x, y, width, height) {
-    const mapWidth = mapData.length;
-    const mapHeight = mapData[0].length;
+    const mapWidth = grid.length;
+    const mapHeight = grid[0].length;
     const cellWidth = width / mapWidth;
     const cellHeight = height / mapHeight;
     
@@ -119,16 +119,42 @@ class Renderer {
     // Draw grid cells
     for (let i = 0; i < mapWidth; i++) {
       for (let j = 0; j < mapHeight; j++) {
-        if (mapData[i][j] === 1) {
+        if (grid[i][j] === 1) {
           ctx.fillStyle = '#e74c3c';
           ctx.fillRect(x + i * cellWidth, y + j * cellHeight, cellWidth, cellHeight);
         }
       }
     }
     
-    // Draw grid lines
+    // Draw horizontal walls
+    ctx.strokeStyle = '#e74c3c';
+    ctx.lineWidth = 3;
+    for (let j = 0; j <= mapHeight; j++) {
+      for (let i = 0; i < mapWidth; i++) {
+        if (horizontalWalls[j] && horizontalWalls[j][i] > 0) {
+          ctx.beginPath();
+          ctx.moveTo(x + i * cellWidth, y + j * cellHeight);
+          ctx.lineTo(x + (i + 1) * cellWidth, y + j * cellHeight);
+          ctx.stroke();
+        }
+      }
+    }
+    
+    // Draw vertical walls
+    for (let j = 0; j < mapHeight; j++) {
+      for (let i = 0; i <= mapWidth; i++) {
+        if (verticalWalls[j] && verticalWalls[j][i] > 0) {
+          ctx.beginPath();
+          ctx.moveTo(x + i * cellWidth, y + j * cellHeight);
+          ctx.lineTo(x + i * cellWidth, y + (j + 1) * cellHeight);
+          ctx.stroke();
+        }
+      }
+    }
+    
+    // Draw grid lines (lighter)
     ctx.strokeStyle = '#7f8c8d';
-    ctx.lineWidth = 1;
+    ctx.lineWidth = 0.5;
     for (let i = 0; i <= mapWidth; i++) {
       ctx.beginPath();
       ctx.moveTo(x + i * cellWidth, y);
