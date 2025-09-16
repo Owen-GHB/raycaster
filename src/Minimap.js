@@ -2,6 +2,7 @@
 
 import { GAME_CONSTANTS } from './constants.js';
 import { originalGrid, originalHorizontalWalls, originalVerticalWalls } from './map.js';
+import { directionToAngle } from './player.js';
 
 class Minimap {
   constructor(width, height) {
@@ -10,7 +11,7 @@ class Minimap {
   }
   
   // Render minimap
-  render(ctx, playerX, playerY, playerAngle, isMoving, currentMove, moveProgress) {
+  render(ctx, playerX, playerY, playerDirection, isMoving, currentMove, moveProgress) {
     // Use original grid dimensions for minimap (8x8)
     const originalMapWidth = 8;
     const originalMapHeight = 8;
@@ -81,14 +82,29 @@ class Minimap {
     const playerCenterX = playerX + 0.5;
     const playerCenterY = playerY + 0.5;
     
+    // Convert direction to angle for rendering
+    const playerAngle = directionToAngle(playerDirection);
+    
     // If moving, calculate intermediate position
     let actualX = playerCenterX;
     let actualY = playerCenterY;
+    let actualPlayerAngle = playerAngle;
     
-    if (isMoving && currentMove && currentMove.type === 'move') {
+    if (isMoving && currentMove) {
       const progress = moveProgress / GAME_CONSTANTS.MOVE_FRAMES;
-      actualX = playerCenterX + currentMove.dx * progress;
-      actualY = playerCenterY + currentMove.dy * progress;
+      if (currentMove.type === 'move') {
+        actualX = playerCenterX + currentMove.dx * progress;
+        actualY = playerCenterY + currentMove.dy * progress;
+      } else if (currentMove.type === 'rotate') {
+        // Convert start and end directions to angles for interpolation
+        const startAngle = directionToAngle(currentMove.startDirection);
+        const endAngle = directionToAngle(currentMove.endDirection);
+        // Handle angle interpolation across the 0/2π boundary
+        let deltaAngle = endAngle - startAngle;
+        if (deltaAngle > Math.PI) deltaAngle -= 2 * Math.PI;
+        if (deltaAngle < -Math.PI) deltaAngle += 2 * Math.PI;
+        actualPlayerAngle = startAngle + deltaAngle * progress;
+      }
     }
     
     const playerScreenX = actualX * cellWidth;
@@ -102,14 +118,6 @@ class Minimap {
     
     // Draw player direction as a line
     const dirLength = Math.min(cellWidth, cellHeight) / 2;
-    
-    // Use the same interpolated angle as in render()
-    let actualPlayerAngle = playerAngle;
-    if (isMoving && currentMove && currentMove.type === 'rotate') {
-      const p = moveProgress / GAME_CONSTANTS.MOVE_FRAMES;
-      actualPlayerAngle = currentMove.startAngle + currentMove.deltaAngle * p;
-    }
-    
     ctx.strokeStyle = '#3498db';
     ctx.lineWidth = 2;
     ctx.beginPath();

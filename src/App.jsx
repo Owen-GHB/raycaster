@@ -10,7 +10,7 @@ export default function App() {
   const controlsRef = useRef(null);
   const animationRef = useRef(null);
   const lastFrameTimeRef = useRef(null);
-  const [playerStats, setPlayerStats] = useState({ x: 0, y: 0, angle: 0 });
+  const [playerStats, setPlayerStats] = useState({ x: 0, y: 0, direction: 0 });
 
   // Initialize game and controls
   useEffect(() => {
@@ -51,7 +51,7 @@ export default function App() {
         setPlayerStats({
           x: pos.x,
           y: pos.y,
-          angle: pos.angle
+          direction: pos.direction
         });
       }
       
@@ -107,7 +107,7 @@ export default function App() {
           <h3>Player Stats</h3>
           <p>X: {playerStats.x}</p>
           <p>Y: {playerStats.y}</p>
-          <p>Angle: {playerStats.angle.toFixed(2)}</p>
+          <p>Direction: {playerStats.direction}</p>
         </div>
       </div>
     </div>

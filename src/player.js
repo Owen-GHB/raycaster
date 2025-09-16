@@ -1,14 +1,44 @@
-// Player state and physics
-
 import { originalGrid, originalHorizontalWalls, originalVerticalWalls } from './map.js';
 import { GAME_CONSTANTS } from './constants.js';
+
+// Direction constants
+export const DIRECTIONS = {
+  NORTH: 0,
+  EAST: 1,
+  SOUTH: 2,
+  WEST: 3
+};
+
+// Utility function to convert direction to angle
+export function directionToAngle(direction) {
+  switch (direction) {
+    case DIRECTIONS.NORTH: return 3 * Math.PI / 2;
+    case DIRECTIONS.EAST: return 0;
+    case DIRECTIONS.SOUTH: return Math.PI / 2;
+    case DIRECTIONS.WEST: return Math.PI;
+    default: return 0;
+  }
+}
+
+// Utility function to convert angle to direction
+export function angleToDirection(angle) {
+  // Normalize angle to [0, 2π)
+  angle = angle % (2 * Math.PI);
+  if (angle < 0) angle += 2 * Math.PI;
+  
+  // Convert to direction based on angle ranges
+  if (angle >= 7 * Math.PI / 4 || angle < Math.PI / 4) return DIRECTIONS.EAST;
+  if (angle >= Math.PI / 4 && angle < 3 * Math.PI / 4) return DIRECTIONS.SOUTH;
+  if (angle >= 3 * Math.PI / 4 && angle < 5 * Math.PI / 4) return DIRECTIONS.WEST;
+  return DIRECTIONS.NORTH;
+}
 
 class Player {
   constructor() {
     // Player position (grid-based) - now in original grid coordinates
     this.x = 1;
     this.y = 1;
-    this.angle = 0; // 0 = east, Math.PI/2 = south, Math.PI = west, 3*Math.PI/2 = north
+    this.direction = DIRECTIONS.EAST; // EAST = 0 degrees
     
     // Movement animation state
     this.isMoving = false;
@@ -95,20 +125,22 @@ class Player {
   
   // Queue move forward command
   queueMoveForward() {
+    const angle = directionToAngle(this.direction);
     this.commandBuffer.push({
       type: 'move',
-      dx: Math.round(Math.cos(this.angle)),
-      dy: Math.round(Math.sin(this.angle)),
+      dx: Math.round(Math.cos(angle)),
+      dy: Math.round(Math.sin(angle)),
       direction: 'forward'
     });
   }
   
   // Queue move backward command
   queueMoveBackward() {
+    const angle = directionToAngle(this.direction);
     this.commandBuffer.push({
       type: 'move',
-      dx: -Math.round(Math.cos(this.angle)),
-      dy: -Math.round(Math.sin(this.angle)),
+      dx: -Math.round(Math.cos(angle)),
+      dy: -Math.round(Math.sin(angle)),
       direction: 'backward'
     });
   }
@@ -117,9 +149,9 @@ class Player {
   queueTurnLeft() {
     this.commandBuffer.push({
       type: 'rotate',
-      startAngle: this.angle,
-      endAngle: this.angle - GAME_CONSTANTS.ROTATION_ANGLE,
-      deltaAngle: -GAME_CONSTANTS.ROTATION_ANGLE
+      startDirection: this.direction,
+      endDirection: (this.direction + 3) % 4, // Rotate counter-clockwise (N->W->S->E->N)
+      deltaDirection: -1
     });
   }
   
@@ -127,22 +159,48 @@ class Player {
   queueTurnRight() {
     this.commandBuffer.push({
       type: 'rotate',
-      startAngle: this.angle,
-      endAngle: this.angle + GAME_CONSTANTS.ROTATION_ANGLE,
-      deltaAngle: GAME_CONSTANTS.ROTATION_ANGLE
+      startDirection: this.direction,
+      endDirection: (this.direction + 1) % 4, // Rotate clockwise (N->E->S->W->N)
+      deltaDirection: 1
+    });
+  }
+  
+  // Queue move left (strafe left) command
+  queueMoveLeft() {
+    // Strafe left is 90 degrees counter-clockwise from current direction
+    const strafeDirection = (this.direction + 3) % 4;
+    const angle = directionToAngle(strafeDirection);
+    this.commandBuffer.push({
+      type: 'move',
+      dx: Math.round(Math.cos(angle)),
+      dy: Math.round(Math.sin(angle)),
+      direction: 'left'
+    });
+  }
+  
+  // Queue move right (strafe right) command
+  queueMoveRight() {
+    // Strafe right is 90 degrees clockwise from current direction
+    const strafeDirection = (this.direction + 1) % 4;
+    const angle = directionToAngle(strafeDirection);
+    this.commandBuffer.push({
+      type: 'move',
+      dx: Math.round(Math.cos(angle)),
+      dy: Math.round(Math.sin(angle)),
+      direction: 'right'
     });
   }
   
   // Queue turn around command
   queueTurnAround() {
     // 50/50 chance of turning clockwise or counter-clockwise
-    const delta = Math.random() < 0.5 ? Math.PI : -Math.PI;
+    const delta = Math.random() < 0.5 ? 2 : -2; // 180 degrees in either direction
     
     this.commandBuffer.push({
       type: 'rotate',
-      startAngle: this.angle,
-      endAngle: this.angle + delta,
-      deltaAngle: delta
+      startDirection: this.direction,
+      endDirection: (this.direction + delta + 4) % 4, // Add 4 to handle negative values
+      deltaDirection: delta
     });
   }
   
@@ -183,14 +241,25 @@ class Player {
   // Validate and execute a command
   validateAndExecuteCommand(command) {
     if (command.type === 'move') {
-      // Calculate new position based on current position and angle
+      // Calculate new position based on current position and direction
       let dx, dy;
+      const angle = directionToAngle(this.direction);
       if (command.direction === 'forward') {
-        dx = Math.round(Math.cos(this.angle));
-        dy = Math.round(Math.sin(this.angle));
-      } else { // backward
-        dx = -Math.round(Math.cos(this.angle));
-        dy = -Math.round(Math.sin(this.angle));
+        dx = Math.round(Math.cos(angle));
+        dy = Math.round(Math.sin(angle));
+      } else if (command.direction === 'backward') {
+        dx = -Math.round(Math.cos(angle));
+        dy = -Math.round(Math.sin(angle));
+      } else if (command.direction === 'left') {
+        // Strafe left is 90 degrees counter-clockwise from current direction
+        const strafeAngle = directionToAngle((this.direction + 3) % 4);
+        dx = Math.round(Math.cos(strafeAngle));
+        dy = Math.round(Math.sin(strafeAngle));
+      } else if (command.direction === 'right') {
+        // Strafe right is 90 degrees clockwise from current direction
+        const strafeAngle = directionToAngle((this.direction + 1) % 4);
+        dx = Math.round(Math.cos(strafeAngle));
+        dy = Math.round(Math.sin(strafeAngle));
       }
       
       const newX = this.x + dx;
@@ -232,10 +301,9 @@ class Player {
           this.y += this.currentMove.dy;
           break;
         case 'rotate':
-          this.angle = this.currentMove.endAngle;
-          // Normalize angle
-          this.angle = this.angle % (2 * Math.PI);
-          if (this.angle < 0) this.angle += 2 * Math.PI;
+          this.direction = this.currentMove.endDirection;
+          // Normalize direction
+          this.direction = (this.direction + 4) % 4;
           break;
       }
     }

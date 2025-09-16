@@ -2,6 +2,7 @@
 
 import { GAME_CONSTANTS } from './constants.js';
 import Raycaster from './raycaster.js';
+import { directionToAngle } from './player.js';
 
 // Use the explosion factor from constants
 const EXPLOSION_FACTOR = GAME_CONSTANTS.EXPLOSION_FACTOR;
@@ -35,10 +36,13 @@ class Renderer {
   }
   
   // Render the scene
-  render(ctx, playerX, playerY, playerAngle, isMoving, currentMove, moveProgress) {
+  render(ctx, playerX, playerY, playerDirection, isMoving, currentMove, moveProgress) {
     // Convert player coordinates from original to exploded grid for raycasting
     const explodedPlayerX = playerX * EXPLOSION_FACTOR;
     const explodedPlayerY = playerY * EXPLOSION_FACTOR;
+    
+    // Convert direction to angle for raycasting
+    const playerAngle = directionToAngle(playerDirection);
     
     // If moving, adjust movement deltas to exploded coordinates
     let adjustedCurrentMove = currentMove;
@@ -54,7 +58,14 @@ class Renderer {
     let actualAngle = playerAngle;
     if (isMoving && currentMove && currentMove.type === 'rotate') {
       const p = moveProgress / GAME_CONSTANTS.MOVE_FRAMES;
-      actualAngle = currentMove.startAngle + currentMove.deltaAngle * p;
+      // Convert start and end directions to angles for interpolation
+      const startAngle = directionToAngle(currentMove.startDirection);
+      const endAngle = directionToAngle(currentMove.endDirection);
+      // Handle angle interpolation across the 0/2π boundary
+      let deltaAngle = endAngle - startAngle;
+      if (deltaAngle > Math.PI) deltaAngle -= 2 * Math.PI;
+      if (deltaAngle < -Math.PI) deltaAngle += 2 * Math.PI;
+      actualAngle = startAngle + deltaAngle * p;
     }
 
     // Draw ceiling and floor

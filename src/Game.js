@@ -58,7 +58,7 @@ class Game {
       ctx,
       this.player.x,
       this.player.y,
-      this.player.angle,
+      this.player.direction,
       this.player.isMoving,
       this.player.currentMove,
       this.player.moveProgress
@@ -71,7 +71,7 @@ class Game {
       ctx,
       this.player.x,
       this.player.y,
-      this.player.angle,
+      this.player.direction,
       this.player.isMoving,
       this.player.currentMove,
       this.player.moveProgress
@@ -83,7 +83,7 @@ class Game {
     return {
       x: this.player.x,
       y: this.player.y,
-      angle: this.player.angle
+      direction: this.player.direction
     };
   }
 }
