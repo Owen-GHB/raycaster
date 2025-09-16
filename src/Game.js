@@ -2,6 +2,7 @@
 
 import Player from './player.js';
 import Renderer from './renderer.js';
+import Minimap from './Minimap.js';
 import { GAME_CONSTANTS } from './constants.js';
 
 class Game {
@@ -14,6 +15,9 @@ class Game {
     
     // Initialize renderer
     this.renderer = new Renderer(width, height);
+    
+    // Initialize minimap
+    this.minimap = new Minimap(140, 140);
     
     // Field of view
     this.FOV = GAME_CONSTANTS.FOV;
@@ -62,16 +66,15 @@ class Game {
   }
   
   // Render minimap
-  renderMinimap(ctx, x, y, width, height) {
-    this.renderer.renderMinimap(
+  renderMinimap(ctx) {
+    this.minimap.render(
       ctx,
       this.player.x,
       this.player.y,
       this.player.angle,
       this.player.isMoving,
       this.player.currentMove,
-      this.player.moveProgress,
-      x, y, width, height
+      this.player.moveProgress
     );
   }
   

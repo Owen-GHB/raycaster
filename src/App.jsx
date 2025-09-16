@@ -5,16 +5,23 @@ import Controls from './controls';
 
 export default function App() {
   const canvasRef = useRef(null);
+  const minimapCanvasRef = useRef(null);
   const gameRef = useRef(null);
   const controlsRef = useRef(null);
   const animationRef = useRef(null);
   const lastFrameTimeRef = useRef(null);
+  const [playerStats, setPlayerStats] = useState({ x: 0, y: 0, angle: 0 });
 
   // Initialize game and controls
   useEffect(() => {
     const canvas = canvasRef.current;
+    const minimapCanvas = minimapCanvasRef.current;
     canvas.width = 800;
     canvas.height = 600;
+    
+    // Set up minimap canvas
+    minimapCanvas.width = 140;
+    minimapCanvas.height = 140;
     
     gameRef.current = new Game(canvas.width, canvas.height);
     controlsRef.current = new Controls();
@@ -32,19 +39,31 @@ export default function App() {
       lastFrameTimeRef.current = timestamp;
       
       const ctx = canvas.getContext('2d');
+      const minimapCtx = minimapCanvas.getContext('2d');
       const game = gameRef.current;
       
       // Update game (process movement animations)
       game.update(deltaTime);
       
-      // Clear canvas
+      // Update player stats
+      if (game) {
+        const pos = game.getPlayerPosition();
+        setPlayerStats({
+          x: pos.x,
+          y: pos.y,
+          angle: pos.angle
+        });
+      }
+      
+      // Clear canvases
       ctx.clearRect(0, 0, canvas.width, canvas.height);
+      minimapCtx.clearRect(0, 0, minimapCanvas.width, minimapCanvas.height);
       
       // Render scene
       game.render(ctx);
       
       // Render minimap
-      game.renderMinimap(ctx, canvas.width - 150, 10, 140, 140);
+      game.renderMinimap(minimapCtx, 0, 0, minimapCanvas.width, minimapCanvas.height);
       
       // Continue animation loop
       animationRef.current = requestAnimationFrame(gameLoop);
@@ -72,13 +91,25 @@ export default function App() {
   };
 
   return (
-    <div>
+    <div style={{ display: 'flex' }}>
       <canvas 
         ref={canvasRef} 
         style={{ border: '1px solid #000' }} 
         tabIndex={0}
         onKeyDown={handleKeyDown}
       />
+      <div style={{ marginLeft: '10px' }}>
+        <canvas 
+          ref={minimapCanvasRef} 
+          style={{ border: '1px solid #000', marginBottom: '10px' }}
+        />
+        <div style={{ height: '140px', border: '1px solid #000', padding: '10px' }}>
+          <h3>Player Stats</h3>
+          <p>X: {playerStats.x}</p>
+          <p>Y: {playerStats.y}</p>
+          <p>Angle: {playerStats.angle.toFixed(2)}</p>
+        </div>
+      </div>
     </div>
   );
 }

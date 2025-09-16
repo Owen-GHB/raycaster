@@ -9,8 +9,8 @@ const originalGrid = [
   [0, 0, 0, 0, 0, 0, 0, 0],
   [0, 0, 0, 0, 0, 0, 0, 0],
   [0, 0, 0, 0, 0, 0, 0, 0],
-  [0, 0, 0, 0, 0, 0, 0, 0],
-  [0, 0, 0, 0, 0, 0, 0, 0],
+  [0, 0, 0, 0, 0, 1, 1, 0],
+  [0, 0, 0, 0, 0, 1, 1, 0],
   [0, 0, 0, 0, 0, 0, 0, 0]
 ];
 
@@ -135,3 +135,8 @@ function explodeVerticalWalls(originalWalls) {
 export const grid = explodeGrid(originalGrid);
 export const horizontalWalls = explodeHorizontalWalls(originalHorizontalWalls);
 export const verticalWalls = explodeVerticalWalls(originalVerticalWalls);
+
+// Utility function to convert exploded grid coordinates back to original grid coordinates
+export function unexplodeCoordinate(explodedCoord) {
+  return Math.floor(explodedCoord / GAME_CONSTANTS.EXPLOSION_FACTOR);
+}
