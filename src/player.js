@@ -3,11 +3,14 @@
 import { grid } from './map.js';
 import { GAME_CONSTANTS } from './constants.js';
 
+// Use the explosion factor from constants
+const EXPLOSION_FACTOR = GAME_CONSTANTS.EXPLOSION_FACTOR;
+
 class Player {
   constructor() {
-    // Player position (grid-based)
-    this.x = 1;
-    this.y = 1;
+    // Player position (grid-based) - now in exploded grid coordinates
+    this.x = 1 * EXPLOSION_FACTOR;
+    this.y = 1 * EXPLOSION_FACTOR;
     this.angle = 0; // 0 = east, Math.PI/2 = south, Math.PI = west, 3*Math.PI/2 = north
     
     // Movement animation state
@@ -29,7 +32,7 @@ class Player {
   // Check if a position with margin is valid (not inside a wall)
   isPositionValidWithMargin(x, y) {
     // Check the four corners of the margin box
-    const halfMargin = GAME_CONSTANTS.COLLISION_MARGIN / 2;
+    const halfMargin = (GAME_CONSTANTS.COLLISION_MARGIN * EXPLOSION_FACTOR) / 2;
     const corners = [
       { x: x - halfMargin, y: y - halfMargin },  // top-left
       { x: x + halfMargin, y: y - halfMargin },  // top-right
@@ -54,8 +57,8 @@ class Player {
   queueMoveForward() {
     this.commandBuffer.push({
       type: 'move',
-      dx: Math.round(Math.cos(this.angle)),
-      dy: Math.round(Math.sin(this.angle)),
+      dx: Math.round(Math.cos(this.angle)) * EXPLOSION_FACTOR,
+      dy: Math.round(Math.sin(this.angle)) * EXPLOSION_FACTOR,
       direction: 'forward'
     });
   }
@@ -64,8 +67,8 @@ class Player {
   queueMoveBackward() {
     this.commandBuffer.push({
       type: 'move',
-      dx: -Math.round(Math.cos(this.angle)),
-      dy: -Math.round(Math.sin(this.angle)),
+      dx: -Math.round(Math.cos(this.angle)) * EXPLOSION_FACTOR,
+      dy: -Math.round(Math.sin(this.angle)) * EXPLOSION_FACTOR,
       direction: 'backward'
     });
   }
@@ -143,21 +146,22 @@ class Player {
       // Calculate new position based on current position and angle
       let dx, dy;
       if (command.direction === 'forward') {
-        dx = Math.round(Math.cos(this.angle));
-        dy = Math.round(Math.sin(this.angle));
+        dx = Math.round(Math.cos(this.angle)) * EXPLOSION_FACTOR;
+        dy = Math.round(Math.sin(this.angle)) * EXPLOSION_FACTOR;
       } else { // backward
-        dx = -Math.round(Math.cos(this.angle));
-        dy = -Math.round(Math.sin(this.angle));
+        dx = -Math.round(Math.cos(this.angle)) * EXPLOSION_FACTOR;
+        dy = -Math.round(Math.sin(this.angle)) * EXPLOSION_FACTOR;
       }
       
       const newX = this.x + dx;
       const newY = this.y + dy;
       
       // Check if move is valid (considering walls)
-      const currentCenterX = this.x + 0.5;
-      const currentCenterY = this.y + 0.5;
-      const newCenterX = newX + 0.5;
-      const newCenterY = newY + 0.5;
+      // Center the player within the exploded cell
+      const currentCenterX = this.x + (EXPLOSION_FACTOR / 2);
+      const currentCenterY = this.y + (EXPLOSION_FACTOR / 2);
+      const newCenterX = newX + (EXPLOSION_FACTOR / 2);
+      const newCenterY = newY + (EXPLOSION_FACTOR / 2);
       
       if (this.isPositionValidWithMargin(newCenterX, newCenterY)) {
         // Update command with validated dx/dy and start move

@@ -1,7 +1,10 @@
 // Raycasting logic
 
-import { grid } from './map.js';
+import { grid, horizontalWalls, verticalWalls } from './map.js';
 import { GAME_CONSTANTS } from './constants.js';
+
+// Use the explosion factor from constants
+const EXPLOSION_FACTOR = GAME_CONSTANTS.EXPLOSION_FACTOR;
 
 class Raycaster {
   // Cast a ray and return distance to wall
@@ -13,8 +16,9 @@ class Raycaster {
     const rayDirY = Math.sin(angle);
 
     // ---------- ray origin ----------
-    const playerCenterX = playerX + 0.5;
-    const playerCenterY = playerY + 0.5;
+    // Center the player within the exploded cell
+    const playerCenterX = playerX + (EXPLOSION_FACTOR / 2);
+    const playerCenterY = playerY + (EXPLOSION_FACTOR / 2);
     
     // If moving, calculate intermediate position
     let actualX = playerCenterX;
@@ -27,10 +31,10 @@ class Raycaster {
     }
 
     // safety offsets
-    actualX -= GAME_CONSTANTS.COLLISION_MARGIN * Math.cos(angle);
-    actualY -= GAME_CONSTANTS.COLLISION_MARGIN * Math.sin(angle);
-    actualX -= GAME_CONSTANTS.FRONT_STOP_DISTANCE * Math.cos(playerAngle);
-    actualY -= GAME_CONSTANTS.FRONT_STOP_DISTANCE * Math.sin(playerAngle);
+    actualX -= (GAME_CONSTANTS.COLLISION_MARGIN * EXPLOSION_FACTOR) * Math.cos(angle);
+    actualY -= (GAME_CONSTANTS.COLLISION_MARGIN * EXPLOSION_FACTOR) * Math.sin(angle);
+    actualX -= (GAME_CONSTANTS.FRONT_STOP_DISTANCE * EXPLOSION_FACTOR) * Math.cos(playerAngle);
+    actualY -= (GAME_CONSTANTS.FRONT_STOP_DISTANCE * EXPLOSION_FACTOR) * Math.sin(playerAngle);
 
     // ---------- DDA ----------
     let mapX = Math.floor(actualX);
