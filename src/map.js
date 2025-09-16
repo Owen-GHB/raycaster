@@ -31,9 +31,9 @@ const originalHorizontalWalls = [
 // Vertical walls (between columns, so 8x9)
 // Index [y][x] represents a vertical wall to the left of grid cell [y][x]
 const originalVerticalWalls = [
-  [0, 0, 0, 0, 0, 0, 0, 0, 0], // left of col 0
-  [0, 0, 0, 0, 0, 0, 0, 0, 0], // left of col 1
-  [0, 0, 0, 0, 0, 0, 0, 0, 0], // left of col 2
+  [0, 0, 0, 0, 1, 0, 0, 0, 0], // left of col 0
+  [0, 0, 0, 0, 1, 0, 0, 0, 0], // left of col 1
+  [0, 0, 0, 0, 1, 0, 0, 0, 0], // left of col 2
   [0, 0, 0, 0, 0, 0, 0, 0, 0], // left of col 3
   [0, 0, 0, 0, 0, 0, 0, 0, 0], // left of col 4
   [0, 0, 0, 0, 0, 0, 0, 0, 0], // left of col 5

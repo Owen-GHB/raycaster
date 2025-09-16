@@ -85,7 +85,7 @@ class Renderer {
         if (ray.isThinWall) {
           // Thin walls should appear thinner based on explosion factor
           // Calculate a width that represents the actual physical width
-          drawWidth = Math.max(1, Math.floor((2 / EXPLOSION_FACTOR) * 100));
+          //drawWidth = Math.max(1, Math.floor((2 / EXPLOSION_FACTOR) * 100));
         }
         
         ctx.drawImage(

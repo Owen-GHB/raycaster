@@ -1,6 +1,6 @@
 // Player state and physics
 
-import { grid } from './map.js';
+import { grid, horizontalWalls, verticalWalls } from './map.js';
 import { GAME_CONSTANTS } from './constants.js';
 
 // Use the explosion factor from constants
