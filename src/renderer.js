@@ -37,10 +37,7 @@ class Renderer {
   
   // Render the scene
   render(ctx, playerX, playerY, playerAngle, isMoving, currentMove, moveProgress) {
-    // 1. remember the *logical* angle we must not change
-    const savedAngle = playerAngle;
-
-    // 2. if we are rotating, override playerAngle with the *interpolated* one
+    // If moving, calculate intermediate angle
     let actualAngle = playerAngle;
     if (isMoving && currentMove && currentMove.type === 'rotate') {
       const p = moveProgress / GAME_CONSTANTS.MOVE_FRAMES;
@@ -82,24 +79,39 @@ class Renderer {
         
         // Draw the wall slice with texture
         const sliceHeight = Math.min(this.height, wallHeight);
-        const srcHeightNeeded = this.wallTexture.height / EXPLOSION_FACTOR;
+        
+        // For thin walls, we adjust the width to make them visually thinner
+        let drawWidth = 1;
+        if (ray.isThinWall) {
+          // Thin walls should appear thinner based on explosion factor
+          // Calculate a width that represents the actual physical width
+          drawWidth = Math.max(1, Math.floor((2 / EXPLOSION_FACTOR) * 100));
+        }
+        
         ctx.drawImage(
           this.wallTexture,
-          texX, 0, 1, srcHeightNeeded,
-          x, wallTop, 1, sliceHeight
+          texX, 0, 1, this.wallTexture.height,
+          x, wallTop, drawWidth, sliceHeight
         );
         
         // Darken side walls for depth effect
         if (ray.side === 1) {
           ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
-          ctx.fillRect(x, wallTop, 1, sliceHeight);
+          ctx.fillRect(x, wallTop, drawWidth, sliceHeight);
         }
       } else {
         // Fallback to solid color if texture isn't loaded
         // Scale wall height by explosion factor to maintain visual proportions
         const scaledWallHeight = Math.min(this.height, (this.height / ray.distance) * EXPLOSION_FACTOR);
         const scaledWallTop = (this.height - scaledWallHeight) / 2;
-        ctx.fillStyle = ray.side === 0 ? '#e74c3c' : '#c0392b';
+        
+        // For thin walls, we use a different color to distinguish them
+        let wallColor = ray.side === 0 ? '#e74c3c' : '#c0392b';
+        if (ray.isThinWall) {
+          wallColor = ray.side === 0 ? '#3498db' : '#2980b9'; // Blue for thin walls
+        }
+        
+        ctx.fillStyle = wallColor;
         ctx.fillRect(x, scaledWallTop, 1, scaledWallHeight);
       }
     }

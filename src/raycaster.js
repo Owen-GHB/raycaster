@@ -48,12 +48,54 @@ class Raycaster {
     if (rayDirY < 0) { stepY = -1; sideDistY = (actualY - mapY) * deltaDistY; }
     else { stepY = 1; sideDistY = (mapY + 1 - actualY) * deltaDistY; }
 
-    let hit = 0, side;
+    let hit = 0, side, isThinWall = false;
     while (hit === 0) {
-      if (sideDistX < sideDistY) { sideDistX += deltaDistX; mapX += stepX; side = 0; }
-      else { sideDistY += deltaDistY; mapY += stepY; side = 1; }
-      // Treat out of bounds as walls
-      if (!Raycaster.isInBounds(mapX, mapY) || grid[mapX][mapY] > 0) hit = 1;
+      if (sideDistX < sideDistY) {
+        sideDistX += deltaDistX;
+        mapX += stepX;
+        side = 0;
+        
+        // Check for vertical thin walls (between columns)
+        // Vertical walls are 2 pixels wide, so we check both edges
+        if (stepX > 0) {
+          // Moving right, check for wall to the left of the new cell
+          if (Raycaster.isInBounds(mapX, mapY) && verticalWalls[mapY][mapX] > 0) {
+            hit = 1;
+            isThinWall = true;
+          }
+        } else {
+          // Moving left, check for wall to the right of the new cell
+          if (Raycaster.isInBounds(mapX, mapY) && verticalWalls[mapY][mapX + 1] > 0) {
+            hit = 1;
+            isThinWall = true;
+          }
+        }
+      } else {
+        sideDistY += deltaDistY;
+        mapY += stepY;
+        side = 1;
+        
+        // Check for horizontal thin walls (between rows)
+        // Horizontal walls are 2 pixels high, so we check both edges
+        if (stepY > 0) {
+          // Moving down, check for wall above the new cell
+          if (Raycaster.isInBounds(mapX, mapY) && horizontalWalls[mapY][mapX] > 0) {
+            hit = 1;
+            isThinWall = true;
+          }
+        } else {
+          // Moving up, check for wall below the new cell
+          if (Raycaster.isInBounds(mapX, mapY) && horizontalWalls[mapY + 1][mapX] > 0) {
+            hit = 1;
+            isThinWall = true;
+          }
+        }
+      }
+      
+      // Check for solid blocks
+      if (!isThinWall && (!Raycaster.isInBounds(mapX, mapY) || grid[mapX][mapY] > 0)) {
+        hit = 1;
+      }
     }
 
     // ---------- distance ----------
@@ -81,13 +123,19 @@ class Raycaster {
     hitX -= pushBack * rayDirX;
     hitY -= pushBack * rayDirY;
 
+    // ----- NEW: map hit back to the original (pre-explosion) cell -----
+    const origX = Math.floor(hitX / EXPLOSION_FACTOR);
+    const origY = Math.floor(hitY / EXPLOSION_FACTOR);
+    hitX = (hitX - origX * EXPLOSION_FACTOR) / EXPLOSION_FACTOR;
+    hitY = (hitY - origY * EXPLOSION_FACTOR) / EXPLOSION_FACTOR;
+
     let wallX = (side === 0) ? hitY : hitX;
     wallX -= Math.floor(wallX); // 0-1
 
     // ---------- fisheye removal ----------
     const distCorrected = perpWallDist * Math.cos(angle - playerAngle);
 
-    return { distance: distCorrected, side: side, wallX: wallX };
+    return { distance: distCorrected, side: side, wallX: wallX, isThinWall: isThinWall };
   }
   
   // Check if coordinates are within map bounds

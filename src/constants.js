@@ -10,11 +10,11 @@ export const GAME_CONSTANTS = {
   
   // Raycasting settings
   PRECISION: 64, // Number of rays
-  EXPLOSION_FACTOR: 2, // Grid explosion factor for thin walls
+  EXPLOSION_FACTOR: 16, // Grid explosion factor for thin walls
   
   // Collision settings
   COLLISION_MARGIN: 0.2,
-  FRONT_STOP_DISTANCE: 0.3, // Front-stop distance to prevent zero-distance wall issues
+  FRONT_STOP_DISTANCE: 0.28, // Front-stop distance to prevent zero-distance wall issues
   
   // Rotation settings
   ROTATION_ANGLE: Math.PI / 2, // 90 degrees
