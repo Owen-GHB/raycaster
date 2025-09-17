@@ -6,7 +6,7 @@ class Controls {
   }
   
   // Handle keyboard input
-  handleKeyDown(e, player) {
+  handleKeyDown(e, gameUIController) {
     // Prevent default behavior for arrow keys to avoid scrolling
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
       e.preventDefault();
@@ -17,27 +17,27 @@ class Controls {
     
     switch (e.key) {
       case 'ArrowUp':
-        player.queueMoveForward();
+        gameUIController.queueMoveForward();
         break;
       case 'ArrowDown':
         if (isShiftPressed) {
-          player.queueMoveBackward();
+          gameUIController.queueMoveBackward();
         } else {
-          player.queueTurnAround();
+          gameUIController.queueTurnAround();
         }
         break;
       case 'ArrowLeft':
         if (isShiftPressed) {
-          player.queueMoveLeft();
+          gameUIController.queueMoveLeft();
         } else {
-          player.queueTurnLeft();
+          gameUIController.queueTurnLeft();
         }
         break;
       case 'ArrowRight':
         if (isShiftPressed) {
-          player.queueMoveRight();
+          gameUIController.queueMoveRight();
         } else {
-          player.queueTurnRight();
+          gameUIController.queueTurnRight();
         }
         break;
     }

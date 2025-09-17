@@ -1,6 +1,6 @@
 import { h } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import Game from './Game';
+import GameUIController from './GameUIController';
 import Controls from './controls';
 
 export default function App() {
@@ -23,7 +23,7 @@ export default function App() {
     minimapCanvas.width = 140;
     minimapCanvas.height = 140;
     
-    gameRef.current = new Game(canvas.width, canvas.height);
+    gameRef.current = new GameUIController(canvas.width, canvas.height);
     controlsRef.current = new Controls();
     
     // Focus the canvas to capture keyboard events
@@ -87,7 +87,7 @@ export default function App() {
     const controls = controlsRef.current;
     if (!game || !controls) return;
     
-    controls.handleKeyDown(e, game.player);
+    controls.handleKeyDown(e, game);
   };
 
   return (

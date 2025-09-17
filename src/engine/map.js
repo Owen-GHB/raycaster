@@ -1,6 +1,6 @@
 // Map data for the raycaster with thin walls support
 
-import { GAME_CONSTANTS } from './constants.js';
+import { GAME_CONSTANTS } from '../constants.js';
 
 // Grid cells (8x8) - represents open spaces (0) or blockages (1)
 export const originalGrid = [

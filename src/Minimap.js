@@ -1,8 +1,8 @@
 // Minimap component
 
 import { GAME_CONSTANTS } from './constants.js';
-import { originalGrid, originalHorizontalWalls, originalVerticalWalls } from './map.js';
-import { directionToAngle } from './player.js';
+import { originalGrid, originalHorizontalWalls, originalVerticalWalls } from './engine/map.js';
+import { directionToAngle } from './utils.js';
 
 class Minimap {
   constructor(width, height) {

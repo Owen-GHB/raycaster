@@ -2,7 +2,7 @@
 
 export const GAME_CONSTANTS = {
   // Movement animation settings
-  MOVE_DURATION: 0.2, // seconds
+  MOVE_DURATION: 0.2, // seconds (reverted to original speed)
   MOVE_FRAMES: 12,
   
   // Field of view

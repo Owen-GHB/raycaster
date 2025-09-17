@@ -1,6 +1,6 @@
 // Raycasting logic
 
-import { originalGrid, originalHorizontalWalls, originalVerticalWalls, explodeGrid, explodeHorizontalWalls, explodeVerticalWalls } from './map.js';
+import { originalGrid, originalHorizontalWalls, originalVerticalWalls, explodeGrid, explodeHorizontalWalls, explodeVerticalWalls } from './engine/map.js';
 import { GAME_CONSTANTS } from './constants.js';
 
 // Use the explosion factor from constants

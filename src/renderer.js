@@ -2,7 +2,7 @@
 
 import { GAME_CONSTANTS } from './constants.js';
 import Raycaster from './raycaster.js';
-import { directionToAngle } from './player.js';
+import { directionToAngle } from './utils.js';
 
 // Use the explosion factor from constants
 const EXPLOSION_FACTOR = GAME_CONSTANTS.EXPLOSION_FACTOR;
@@ -57,15 +57,22 @@ class Renderer {
     // If moving, calculate intermediate angle
     let actualAngle = playerAngle;
     if (isMoving && currentMove && currentMove.type === 'rotate') {
-      const p = moveProgress / GAME_CONSTANTS.MOVE_FRAMES;
-      // Convert start and end directions to angles for interpolation
-      const startAngle = directionToAngle(currentMove.startDirection);
-      const endAngle = directionToAngle(currentMove.endDirection);
-      // Handle angle interpolation across the 0/2π boundary
-      let deltaAngle = endAngle - startAngle;
-      if (deltaAngle > Math.PI) deltaAngle -= 2 * Math.PI;
-      if (deltaAngle < -Math.PI) deltaAngle += 2 * Math.PI;
-      actualAngle = startAngle + deltaAngle * p;
+      // Check if we have a pre-computed interpolated angle
+      if (currentMove.interpolatedAngle !== undefined) {
+        // Use the pre-computed angle to avoid double interpolation
+        actualAngle = currentMove.interpolatedAngle;
+      } else {
+        // Fall back to the original interpolation logic
+        const p = moveProgress / GAME_CONSTANTS.MOVE_FRAMES;
+        // Convert start and end directions to angles for interpolation
+        const startAngle = directionToAngle(currentMove.startDirection);
+        const endAngle = directionToAngle(currentMove.endDirection);
+        // Handle angle interpolation across the 0/2π boundary
+        let deltaAngle = endAngle - startAngle;
+        if (deltaAngle > Math.PI) deltaAngle -= 2 * Math.PI;
+        if (deltaAngle < -Math.PI) deltaAngle += 2 * Math.PI;
+        actualAngle = startAngle + deltaAngle * p;
+      }
     }
 
     // Draw ceiling and floor
