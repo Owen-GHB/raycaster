@@ -1,4 +1,5 @@
 // Raycasting logic
+// Optimized with precomputed trigonometric lookup tables for improved performance
 
 import { originalGrid, originalHorizontalWalls, originalVerticalWalls, explodeGrid, explodeHorizontalWalls, explodeVerticalWalls } from './engine/map.js';
 import { GAME_CONSTANTS } from './constants.js';
@@ -12,14 +13,57 @@ const horizontalWalls = explodeHorizontalWalls(originalHorizontalWalls);
 const verticalWalls = explodeVerticalWalls(originalVerticalWalls);
 
 class Raycaster {
+  // Static trigonometric lookup tables for relative angles
+  // These store the cosine and sine of (x/width * FOV - FOV/2) for each column
+  static relativeCosTable = null;
+  static relativeSinTable = null;
+  static width = 0;
+  
+  // Initialize trigonometric lookup tables for improved raycasting performance
+  // This precomputes cosine and sine values for relative ray angles to avoid
+  // expensive trigonometric calculations during rendering
+  static initializeTrigTables(width) {
+    // Only initialize if width has changed or tables haven't been initialized
+    if (Raycaster.width === width && Raycaster.relativeCosTable !== null && Raycaster.relativeSinTable !== null) {
+      return;
+    }
+    
+    // Store the width for which tables were computed
+    Raycaster.width = width;
+    
+    // Create tables
+    Raycaster.relativeCosTable = new Array(width);
+    Raycaster.relativeSinTable = new Array(width);
+    
+    // Precompute cosine and sine values for relative angles for each column
+    const halfFOV = GAME_CONSTANTS.FOV / 2;
+    for (let x = 0; x < width; x++) {
+      const relativeAngle = (x / width) * GAME_CONSTANTS.FOV - halfFOV;
+      Raycaster.relativeCosTable[x] = Math.cos(relativeAngle);
+      Raycaster.relativeSinTable[x] = Math.sin(relativeAngle);
+    }
+  }
   // Cast a ray and return distance to wall
-  static castRay(playerX, playerY, playerAngle, angle, isMoving, currentMove, moveProgress) {
-    // ---------- normalise angle ----------
-    angle = angle % (2 * Math.PI);
-    if (angle < 0) angle += 2 * Math.PI;
-    const rayDirX = Math.cos(angle);
-    const rayDirY = Math.sin(angle);
-
+  // Uses precomputed trigonometric tables for improved performance
+  // @param column - Screen column index (replaces angle parameter for optimization)
+  static castRay(playerX, playerY, playerAngle, column, isMoving, currentMove, moveProgress) {
+    // Precompute player angle trigonometric values
+    const playerCos = Math.cos(playerAngle);
+    const playerSin = Math.sin(playerAngle);
+    
+    // Get precomputed cosine and sine values for relative angles from lookup tables
+    const relativeCos = Raycaster.relativeCosTable[column];
+    const relativeSin = Raycaster.relativeSinTable[column];
+    
+    // Use angle addition formulas to compute actual ray direction
+    // cos(playerAngle + relativeAngle) = cos(playerAngle)*cos(relativeAngle) - sin(playerAngle)*sin(relativeAngle)
+    // sin(playerAngle + relativeAngle) = sin(playerAngle)*cos(relativeAngle) + cos(playerAngle)*sin(relativeAngle)
+    const rayDirX = playerCos * relativeCos - playerSin * relativeSin;
+    const rayDirY = playerSin * relativeCos + playerCos * relativeSin;
+    
+    // Recalculate actual angle for other calculations that need it
+    const rayAngle = playerAngle - GAME_CONSTANTS.FOV / 2 + (column / Raycaster.width) * GAME_CONSTANTS.FOV;
+    
     // ---------- ray origin ----------
     // Center the player within the exploded cell
     const playerCenterX = playerX + (EXPLOSION_FACTOR / 2);
@@ -36,8 +80,8 @@ class Raycaster {
     }
 
     // safety offsets
-    actualX -= (GAME_CONSTANTS.COLLISION_MARGIN * EXPLOSION_FACTOR) * Math.cos(angle);
-    actualY -= (GAME_CONSTANTS.COLLISION_MARGIN * EXPLOSION_FACTOR) * Math.sin(angle);
+    actualX -= (GAME_CONSTANTS.COLLISION_MARGIN * EXPLOSION_FACTOR) * Math.cos(rayAngle);
+    actualY -= (GAME_CONSTANTS.COLLISION_MARGIN * EXPLOSION_FACTOR) * Math.sin(rayAngle);
     actualX -= (GAME_CONSTANTS.FRONT_STOP_DISTANCE * EXPLOSION_FACTOR) * Math.cos(playerAngle);
     actualY -= (GAME_CONSTANTS.FRONT_STOP_DISTANCE * EXPLOSION_FACTOR) * Math.sin(playerAngle);
 
@@ -141,7 +185,7 @@ class Raycaster {
     wallX -= Math.floor(wallX); // 0-1
 
     // ---------- fisheye removal ----------
-    const distCorrected = perpWallDist * Math.cos(angle - playerAngle);
+    const distCorrected = perpWallDist * Math.cos(rayAngle - playerAngle);
 
     return { distance: distCorrected, side: side, wallX: wallX, isThinWall: isThinWall };
   }

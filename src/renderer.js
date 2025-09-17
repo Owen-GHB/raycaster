@@ -12,6 +12,9 @@ class Renderer {
     this.width = width;
     this.height = height;
     
+    // Initialize trigonometric lookup tables in Raycaster
+    Raycaster.initializeTrigTables(width);
+    
     // Texture
     this.wallTexture = null;
     this.textureLoaded = false;
@@ -87,8 +90,8 @@ class Renderer {
       // Calculate ray angle using the (possibly interpolated) player angle
       const rayAngle = actualAngle - GAME_CONSTANTS.FOV / 2 + (x / this.width) * GAME_CONSTANTS.FOV;
       
-      // Cast ray with movement interpolation
-      const ray = Raycaster.castRay(explodedPlayerX, explodedPlayerY, actualAngle, rayAngle, isMoving, adjustedCurrentMove, moveProgress);
+      // Cast ray with movement interpolation (pass column index instead of angle)
+      const ray = Raycaster.castRay(explodedPlayerX, explodedPlayerY, actualAngle, x, isMoving, adjustedCurrentMove, moveProgress);
       
       // Avoid division by zero or very small numbers
       if (ray.distance <= 0.001) continue;

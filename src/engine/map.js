@@ -85,7 +85,7 @@ export function explodeHorizontalWalls(originalWalls) {
     for (let x = 0; x < originalCols; x++) {
       if (originalWalls[y][x] === 1) {
         // Fill the entire exploded wall segment with 1s
-        // Horizontal walls are 16x2 (16 wide, 2 high)
+        // Horizontal walls are EXPLOSION_FACTOR wide and 2 mini-tiles high
         for (let ey = y * EXPLOSION_FACTOR; ey < y * EXPLOSION_FACTOR + 2; ey++) {
           for (let ex = x * EXPLOSION_FACTOR; ex < (x + 1) * EXPLOSION_FACTOR; ex++) {
             if (ey < explodedRows && ex < explodedCols) {
@@ -116,7 +116,7 @@ export function explodeVerticalWalls(originalWalls) {
     for (let x = 0; x < originalCols; x++) {
       if (originalWalls[y][x] === 1) {
         // Fill the entire exploded wall segment with 1s
-        // Vertical walls are 2x16 (2 wide, 16 high)
+        // Vertical walls are 2 mini-tiles wide and EXPLOSION_FACTOR high
         for (let ey = y * EXPLOSION_FACTOR; ey < (y + 1) * EXPLOSION_FACTOR; ey++) {
           for (let ex = x * EXPLOSION_FACTOR; ex < x * EXPLOSION_FACTOR + 2; ex++) {
             if (ey < explodedRows && ex < explodedCols) {

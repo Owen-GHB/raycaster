@@ -31,7 +31,7 @@ class Player {
   
   // Check if a move is valid (not into a wall, thin wall, or out of bounds)
   isMoveValid(fromX, fromY, toX, toY) {
-    // First check if the target position is valid (not out of bounds or inside a thick wall)
+    // First check if the target position is valid (not out of bounds or inside a solid block)
     if (!this.isPositionValid(toX, toY)) {
       return false;
     }
