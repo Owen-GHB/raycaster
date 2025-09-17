@@ -15,26 +15,62 @@ class Renderer {
     // Initialize trigonometric lookup tables in Raycaster
     Raycaster.initializeTrigTables(width);
     
-    // Texture
+    // Precomputed row distance table for floor/ceiling rendering
+    this.rowDistance = new Float32Array(Math.floor(height / 2));
+    this.initializeRowDistanceTable();
+    
+    // Textures
     this.wallTexture = null;
+    this.floorTexture = null;
     this.textureLoaded = false;
-    this.loadTexture();
+    this.floorTextureLoaded = false;
+    this.loadTextures();
   }
   
-  // Load wall texture
-  loadTexture() {
+  // Initialize row distance table for floor/ceiling rendering
+  initializeRowDistanceTable() {
+    const halfHeight = Math.floor(this.height / 2);
+    const eyeHeight = GAME_CONSTANTS.EYE_HEIGHT;
+    
+    // Precompute row distances for floor rows (y from H/2 to H-1)
+    for (let y = 0; y < halfHeight; y++) {
+      const denom = 2 * (y + halfHeight) - this.height; // floor rows H/2 … H-1
+      if (denom !== 0) { // Skip division by zero at horizon
+        this.rowDistance[y] = (eyeHeight * this.height) / denom;
+      }
+    }
+  }
+  
+  // Load textures
+  loadTextures() {
+    // Load wall texture
     this.wallTexture = new Image();
     this.wallTexture.src = './wall.png';
     
-    // Set flag when texture is loaded
+    // Set flag when wall texture is loaded
     this.wallTexture.onload = () => {
       this.textureLoaded = true;
     };
     
-    // Handle loading errors
+    // Handle wall texture loading errors
     this.wallTexture.onerror = () => {
       console.error('Failed to load wall texture');
       this.textureLoaded = false;
+    };
+    
+    // Load floor texture
+    this.floorTexture = new Image();
+    this.floorTexture.src = './floor.png';
+    
+    // Set flag when floor texture is loaded
+    this.floorTexture.onload = () => {
+      this.floorTextureLoaded = true;
+    };
+    
+    // Handle floor texture loading errors
+    this.floorTexture.onerror = () => {
+      console.error('Failed to load floor texture');
+      this.floorTextureLoaded = false;
     };
   }
   

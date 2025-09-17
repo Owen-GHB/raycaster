@@ -6,7 +6,7 @@ export const GAME_CONSTANTS = {
   MOVE_FRAMES: 12,
   
   // Field of view
-  FOV: Math.PI / 3,
+  FOV: Math.PI / 3, // 60 degrees
   
   // Raycasting settings
   PRECISION: 64, // Number of rays
@@ -18,4 +18,9 @@ export const GAME_CONSTANTS = {
   
   // Rotation settings
   ROTATION_ANGLE: Math.PI / 2, // 90 degrees
+  
+  // Floor/Ceiling texturing
+  TEX_SIZE: 400, // Floor texture size (400x400)
+  FLAT_TEX_SCALE: 400 / 64, // Texture scale (TEX_SIZE / EXPLOSION_FACTOR)
+  EYE_HEIGHT: 0.5, // Camera height relative to sector height
 };
