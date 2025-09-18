@@ -63,6 +63,10 @@ class Renderer {
       // 2. PREALLOCATE CANVAS BUFFER
       this.floorImageData = new ImageData(this.width, this.height);
       this.floorBuffer = this.floorImageData.data;
+
+      // Create 32-bit views for faster access
+      this.floorBuffer32 = new Uint32Array(this.floorBuffer.buffer);
+      this.textureData32 = new Uint32Array(this.textureData.buffer);
     }
   }
   
@@ -104,6 +108,9 @@ class Renderer {
     // Start overall render timer
     const renderStart = performance.now();
     let floorStart, floorEnd, wallStart, wallEnd;
+
+    const texWidth = this.floorTexture.width;
+    const texHeight = this.floorTexture.height;
 
     // Convert player coordinates from original to exploded grid for raycasting
     const explodedPlayerX = playerX * EXPLOSION_FACTOR;
@@ -153,6 +160,7 @@ class Renderer {
     }
 
     // Draw ceiling and floor
+    // -- 1. CEILING (solid color for simplicity) --
     ctx.fillStyle = '#1b1b1bff';
     ctx.fillRect(0, 0, this.width, this.height / 2);
     // -- 2. FLOOR CASTING (PROPERLY OPTIMIZED - Horizontal Method) --
@@ -171,23 +179,33 @@ class Renderer {
         const cosRightEdge = Math.cos(actualAngle + halfFov);
         const sinRightEdge = Math.sin(actualAngle + halfFov);
 
+        // Precompute all row vectors for this frame
+        const frameRowVectors = new Array(this.height - this.halfHeight - 1);
+        for (let y = 0; y < frameRowVectors.length; y++) {
+          const rowDist = this.rowDistance[y];
+          frameRowVectors[y] = {
+            startX: originalPlayerX + rowDist * cosLeftEdge,  // Absolute position!
+            startY: originalPlayerY + rowDist * sinLeftEdge,  // Absolute position!
+            stepX: (rowDist * (cosRightEdge - cosLeftEdge)) / this.width,
+            stepY: (rowDist * (sinRightEdge - sinLeftEdge)) / this.width
+          };
+        }
+
         let floorPixelsDrawn = 0;
 
-        // 4. ITERATE BY ROWS (Horizontal method)
-        for (let screenY = this.halfHeight + 1; screenY < this.height; screenY++) {
-            // Get the precomputed distance for this row
-            const rowDist = this.rowDistance[screenY - this.halfHeight - 1];
+          // 4. ITERATE BY ROWS (Horizontal method)
+          const rowsToSkip = Math.floor(this.height / 30); // based on a 15x15 map
 
-            // Calculate the real-world floor coordinates for the leftmost and rightmost pixels of this row
-            // USING THE PRECOMPUTED TRIG VALUES - NO Math.cos/sin IN THE INNER LOOPS!
-            const floorXLeft = originalPlayerX + rowDist * cosLeftEdge;
-            const floorYLeft = originalPlayerY + rowDist * sinLeftEdge;
-            const floorXRight = originalPlayerX + rowDist * cosRightEdge;
-            const floorYRight = originalPlayerY + rowDist * sinRightEdge;
+          // Start from higher screenY to skip the most distant floor rows
+          for (let screenY = this.halfHeight + 1 + rowsToSkip; screenY < this.height; screenY++) {
+            const rowIndex = screenY - this.halfHeight - 1;
+            const rowVec = frameRowVectors[rowIndex];
 
-            // Calculate the step size to move from left to right across the screen
-            const floorStepX = (floorXRight - floorXLeft) / this.width;
-            const floorStepY = (floorYRight - floorYLeft) / this.width;
+            // Use precomputed absolute positions - no additional math needed!
+            const floorXLeft = rowVec.startX;
+            const floorYLeft = rowVec.startY;
+            const floorStepX = rowVec.stepX;
+            const floorStepY = rowVec.stepY;
 
             // Start at the left edge of the screen for this row
             let currentFloorX = floorXLeft;
@@ -198,22 +216,21 @@ class Renderer {
 
             // INNER LOOP: Only simple math here now
             for (let screenX = 0; screenX < this.width; screenX++) {
-                // Get texture coordinates - FAST integer math only
-                const cellX = currentFloorX | 0; // Fast floor using bitwise OR
-                const cellY = currentFloorY | 0;
+                // Convert to fixed-point integers
+                const fx = (currentFloorX * texWidth) | 0;
+                const fy = (currentFloorY * texHeight) | 0;
                 
-                const texX = ((currentFloorX - cellX) * this.floorTexture.width) | 0;
-                const texY = ((currentFloorY - cellY) * this.floorTexture.height) | 0;
+                // Extract texture coordinates
+                // Use bitwise AND (power-of-two wrap) if texture dimensions are powers of two
+                const texX = fx % texWidth;
+                const texY = fy % texHeight;
 
                 // Calculate indices
-                const texIndex = (texY * this.floorTexture.width + texX) * 4;
-                const pixelIndex = rowStartIndex + screenX * 4;
+                const texIndex = (texY * texWidth + texX);
+                const pixelIndex = (rowStartIndex >> 2) + screenX; // Using 32-bit indexing
 
-                // Copy RGBA values
-                this.floorBuffer[pixelIndex] = this.textureData[texIndex];
-                this.floorBuffer[pixelIndex + 1] = this.textureData[texIndex + 1];
-                this.floorBuffer[pixelIndex + 2] = this.textureData[texIndex + 2];
-                this.floorBuffer[pixelIndex + 3] = this.textureData[texIndex + 3];
+                // Copy pixel
+                this.floorBuffer32[pixelIndex] = this.textureData32[texIndex];
 
                 floorPixelsDrawn++;
                 
@@ -305,7 +322,7 @@ class Renderer {
 
     // -- RENDER PERFORMANCE LOGGING --
     const renderEnd = performance.now();
-    if (false) {
+    if (true) {
       console.log(`=== RENDER PERFORMANCE ===`);
       console.log(`Floor: ${(floorEnd - floorStart).toFixed(2)}ms (${this.width * (this.height - this.halfHeight - 1)} pixels)`);
       console.log(`Walls: ${(wallEnd - wallStart).toFixed(2)}ms (${wallStripesDrawn} vertical strips)`);

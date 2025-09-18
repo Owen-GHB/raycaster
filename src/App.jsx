@@ -16,8 +16,8 @@ export default function App() {
   useEffect(() => {
     const canvas = canvasRef.current;
     const minimapCanvas = minimapCanvasRef.current;
-    canvas.width = 320;
-    canvas.height = 240;
+    canvas.width = 800;
+    canvas.height = 600;
     
     // Set up minimap canvas
     minimapCanvas.width = 140;
