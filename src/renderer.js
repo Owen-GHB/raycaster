@@ -18,6 +18,14 @@ class Renderer {
     // Precomputed row distance table for floor/ceiling rendering
     this.rowDistance = new Float32Array(Math.floor(height / 2));
     this.initializeRowDistanceTable();
+
+    // Precompute constants for floor casting
+    this.halfHeight = Math.floor(this.height / 2);
+    
+    // Preallocate canvas buffer for floor rendering (OPTIMIZATION)
+    this.floorImageData = null;
+    this.floorBuffer = null;
+    this.textureData = null; // Will hold the floor texture pixel data
     
     // Textures
     this.wallTexture = null;
@@ -38,6 +46,23 @@ class Renderer {
       if (denom !== 0) { // Skip division by zero at horizon
         this.rowDistance[y] = (eyeHeight * this.height) / denom;
       }
+    }
+  }
+
+  // Call this after the floor texture loads
+  setupFloorRendering() {
+    if (this.floorTextureLoaded && this.floorTexture) {
+      // 1. PREPARE TEXTURE DATA (Do this once)
+      const texCanvas = document.createElement('canvas');
+      texCanvas.width = this.floorTexture.width;
+      texCanvas.height = this.floorTexture.height;
+      const texCtx = texCanvas.getContext('2d');
+      texCtx.drawImage(this.floorTexture, 0, 0);
+      this.textureData = texCtx.getImageData(0, 0, texCanvas.width, texCanvas.height).data;
+
+      // 2. PREALLOCATE CANVAS BUFFER
+      this.floorImageData = new ImageData(this.width, this.height);
+      this.floorBuffer = this.floorImageData.data;
     }
   }
   
@@ -62,9 +87,9 @@ class Renderer {
     this.floorTexture = new Image();
     this.floorTexture.src = './floor.png';
     
-    // Set flag when floor texture is loaded
     this.floorTexture.onload = () => {
       this.floorTextureLoaded = true;
+      this.setupFloorRendering(); // Initialize floor rendering after texture loads
     };
     
     // Handle floor texture loading errors
@@ -76,6 +101,10 @@ class Renderer {
   
   // Render the scene
   render(ctx, playerX, playerY, playerDirection, isMoving, currentMove, moveProgress) {
+    // Start overall render timer
+    const renderStart = performance.now();
+    let floorStart, floorEnd, wallStart, wallEnd;
+
     // Convert player coordinates from original to exploded grid for raycasting
     const explodedPlayerX = playerX * EXPLOSION_FACTOR;
     const explodedPlayerY = playerY * EXPLOSION_FACTOR;
@@ -113,13 +142,102 @@ class Renderer {
         actualAngle = startAngle + deltaAngle * p;
       }
     }
+    
+    // If moving, calculate intermediate position for floorcasting
+    let floorX = playerX + 0.5;
+    let floorY = playerY + 0.5;
+    if (isMoving && currentMove && currentMove.type === 'move') {
+      const p = GAME_CONSTANTS.FLOOR_MOVE_SPEED * moveProgress / GAME_CONSTANTS.MOVE_FRAMES;
+      floorX = playerX + 0.5 + currentMove.dx * p;
+      floorY = playerY + 0.5 + currentMove.dy * p;
+    }
 
     // Draw ceiling and floor
     ctx.fillStyle = '#1b1b1bff';
     ctx.fillRect(0, 0, this.width, this.height / 2);
-    
-    ctx.fillStyle = '#404040ff';
-    ctx.fillRect(0, this.height / 2, this.width, this.height / 2);
+    // -- 2. FLOOR CASTING (PROPERLY OPTIMIZED - Horizontal Method) --
+    floorStart = performance.now();
+
+    if (this.floorTextureLoaded && this.floorTexture && this.floorBuffer) {
+        // Precompute values needed ONCE
+        const originalPlayerX = floorX;
+        const originalPlayerY = floorY;
+        const halfFov = GAME_CONSTANTS.FOV / 2;
+
+        // PRECOMPUTE: Direction vectors for left and right edges of the screen
+        // These are constant for the entire frame and based on player angle
+        const cosLeftEdge = Math.cos(actualAngle - halfFov);
+        const sinLeftEdge = Math.sin(actualAngle - halfFov);
+        const cosRightEdge = Math.cos(actualAngle + halfFov);
+        const sinRightEdge = Math.sin(actualAngle + halfFov);
+
+        let floorPixelsDrawn = 0;
+
+        // 4. ITERATE BY ROWS (Horizontal method)
+        for (let screenY = this.halfHeight + 1; screenY < this.height; screenY++) {
+            // Get the precomputed distance for this row
+            const rowDist = this.rowDistance[screenY - this.halfHeight - 1];
+
+            // Calculate the real-world floor coordinates for the leftmost and rightmost pixels of this row
+            // USING THE PRECOMPUTED TRIG VALUES - NO Math.cos/sin IN THE INNER LOOPS!
+            const floorXLeft = originalPlayerX + rowDist * cosLeftEdge;
+            const floorYLeft = originalPlayerY + rowDist * sinLeftEdge;
+            const floorXRight = originalPlayerX + rowDist * cosRightEdge;
+            const floorYRight = originalPlayerY + rowDist * sinRightEdge;
+
+            // Calculate the step size to move from left to right across the screen
+            const floorStepX = (floorXRight - floorXLeft) / this.width;
+            const floorStepY = (floorYRight - floorYLeft) / this.width;
+
+            // Start at the left edge of the screen for this row
+            let currentFloorX = floorXLeft;
+            let currentFloorY = floorYLeft;
+
+            // Calculate the starting index in the buffer for this row
+            const rowStartIndex = screenY * this.width * 4;
+
+            // INNER LOOP: Only simple math here now
+            for (let screenX = 0; screenX < this.width; screenX++) {
+                // Get texture coordinates - FAST integer math only
+                const cellX = currentFloorX | 0; // Fast floor using bitwise OR
+                const cellY = currentFloorY | 0;
+                
+                const texX = ((currentFloorX - cellX) * this.floorTexture.width) | 0;
+                const texY = ((currentFloorY - cellY) * this.floorTexture.height) | 0;
+
+                // Calculate indices
+                const texIndex = (texY * this.floorTexture.width + texX) * 4;
+                const pixelIndex = rowStartIndex + screenX * 4;
+
+                // Copy RGBA values
+                this.floorBuffer[pixelIndex] = this.textureData[texIndex];
+                this.floorBuffer[pixelIndex + 1] = this.textureData[texIndex + 1];
+                this.floorBuffer[pixelIndex + 2] = this.textureData[texIndex + 2];
+                this.floorBuffer[pixelIndex + 3] = this.textureData[texIndex + 3];
+
+                floorPixelsDrawn++;
+                
+                // Move to the next pixel in the row - simple addition only
+                currentFloorX += floorStepX;
+                currentFloorY += floorStepY;
+            }
+        }
+
+        // 5. APPLY THE MODIFIED BUFFER BACK TO THE CANVAS
+        ctx.putImageData(this.floorImageData, 0, 0);
+        console.log(`Floor: ${floorPixelsDrawn} pixels drawn (PROPER HORIZONTAL METHOD)`);
+
+    } else {
+        // Fallback: solid color floor
+        ctx.fillStyle = '#404040ff';
+        ctx.fillRect(0, this.halfHeight, this.width, this.halfHeight);
+    }
+
+    floorEnd = performance.now();
+
+    // -- 3. WALL CASTING --
+    wallStart = performance.now();
+    let wallStripesDrawn = 0;
     
     // Cast rays and draw walls
     for (let x = 0; x < this.width; x++) {
@@ -164,6 +282,8 @@ class Renderer {
           ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
           ctx.fillRect(x, wallTop, drawWidth, sliceHeight);
         }
+
+        wallStripesDrawn++;
       } else {
         // Fallback to solid color if texture isn't loaded
         // Scale wall height by explosion factor to maintain visual proportions
@@ -180,6 +300,20 @@ class Renderer {
         ctx.fillRect(x, scaledWallTop, 1, scaledWallHeight);
       }
     }
+
+    wallEnd = performance.now();
+
+    // -- RENDER PERFORMANCE LOGGING --
+    const renderEnd = performance.now();
+    if (false) {
+      console.log(`=== RENDER PERFORMANCE ===`);
+      console.log(`Floor: ${(floorEnd - floorStart).toFixed(2)}ms (${this.width * (this.height - this.halfHeight - 1)} pixels)`);
+      console.log(`Walls: ${(wallEnd - wallStart).toFixed(2)}ms (${wallStripesDrawn} vertical strips)`);
+      console.log(`Total: ${(renderEnd - renderStart).toFixed(2)}ms`);
+      console.log(`FPS: ${(1000 / (renderEnd - renderStart)).toFixed(1)}`);
+      console.log(`===========================`);
+    }
+    
   }
 }
 

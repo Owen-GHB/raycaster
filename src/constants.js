@@ -2,7 +2,7 @@
 
 export const GAME_CONSTANTS = {
   // Movement animation settings
-  MOVE_DURATION: 0.2, // seconds (reverted to original speed)
+  MOVE_DURATION: 0.2, // seconds
   MOVE_FRAMES: 12,
   
   // Field of view
@@ -23,4 +23,7 @@ export const GAME_CONSTANTS = {
   TEX_SIZE: 400, // Floor texture size (400x400)
   FLAT_TEX_SCALE: 400 / 64, // Texture scale (TEX_SIZE / EXPLOSION_FACTOR)
   EYE_HEIGHT: 0.5, // Camera height relative to sector height
+
+  // Floor texture movement
+  FLOOR_MOVE_SPEED: 0.5, // Speed of floor texture movement
 };
