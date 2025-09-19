@@ -2,7 +2,7 @@
 
 import { GAME_CONSTANTS } from './constants.js';
 import Raycaster from './raycaster.js';
-import { directionToAngle, loadTexture, setupTextureProperties, createSamplingFunctions, getPlayerCenterCoordinate, setupTextureRendering } from './utils.js';
+import { loadTexture, setupTextureProperties, createSamplingFunctions, getPlayerCenterCoordinate, setupTextureRendering } from './utils.js';
 import { TrigTables } from './trigTables.js';
 
 // Use the explosion factor from constants
@@ -123,7 +123,6 @@ class Renderer {
   
   // Load textures
   loadTextures() {
-    // Load wall texture - CREATE FIRST, THEN SET HANDLERS
     // Load wall texture
     this.wallTexture = loadTexture('./wall.png', (texture) => {
       this.textureLoaded = true;
@@ -508,8 +507,6 @@ class Renderer {
 
     // -- FINAL RENDER TO CANVAS --
     ctx.putImageData(this.mainImageData, 0, 0);
-
-    
 
     // -- RENDER PERFORMANCE LOGGING --
     const renderEnd = performance.now();
