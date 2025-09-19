@@ -85,7 +85,7 @@ class Raycaster {
         actualY = playerCenterY + currentMove.dy * progress;
       }
 
-      // safety offsets - USE PRECOMPUTED DIRECTIONS NOW!
+      // safety offsets - use precomputed directions for collision detection
       actualX -= (GAME_CONSTANTS.COLLISION_MARGIN * EXPLOSION_FACTOR) * rayDirX;
       actualY -= (GAME_CONSTANTS.COLLISION_MARGIN * EXPLOSION_FACTOR) * rayDirY;
       actualX -= (GAME_CONSTANTS.FRONT_STOP_DISTANCE * EXPLOSION_FACTOR) * playerDirX;

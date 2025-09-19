@@ -49,7 +49,7 @@ export function explodeGrid(originalGrid) {
   const explodedRows = originalRows * EXPLOSION_FACTOR;
   const explodedCols = originalCols * EXPLOSION_FACTOR;
   
-  // Create new exploded grid filled with zeros
+  // Create exploded grid filled with zeros
   const explodedGrid = Array(explodedRows).fill().map(() => Array(explodedCols).fill(0));
   
   // Fill in the exploded grid based on the original grid
@@ -77,7 +77,7 @@ export function explodeHorizontalWalls(originalWalls) {
   const explodedRows = originalRows * EXPLOSION_FACTOR;
   const explodedCols = originalCols * EXPLOSION_FACTOR;
   
-  // Create new exploded walls array filled with zeros
+  // Create exploded walls array filled with zeros
   const explodedWalls = Array(explodedRows).fill().map(() => Array(explodedCols).fill(0));
   
   // Fill in the exploded walls based on the original walls
@@ -108,7 +108,7 @@ export function explodeVerticalWalls(originalWalls) {
   const explodedRows = originalRows * EXPLOSION_FACTOR;
   const explodedCols = originalCols * EXPLOSION_FACTOR;
   
-  // Create new exploded walls array filled with zeros
+  // Create exploded walls array filled with zeros
   const explodedWalls = Array(explodedRows).fill().map(() => Array(explodedCols).fill(0));
   
   // Fill in the exploded walls based on the original walls

@@ -16,7 +16,7 @@ export class Engine {
     };
   }
   
-  // Process a command and return state update
+  // Process a command and return state information
   processCommand(command) {
     // Validate command format
     if (!command || !command.command) {
@@ -63,7 +63,7 @@ export class Engine {
     // Check if position actually changed
     const positionChanged = (this.player.x !== oldX) || (this.player.y !== oldY);
     
-    // Return state update
+    // Return state information
     return {
       stateUpdate: {
         player: {
@@ -103,7 +103,7 @@ export class Engine {
     // Check if direction actually changed
     const directionChanged = this.player.direction !== oldDirection;
     
-    // Return state update
+    // Return state information
     return {
       stateUpdate: {
         player: {

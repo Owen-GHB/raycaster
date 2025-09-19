@@ -12,7 +12,7 @@ export const DIRECTIONS = {
 
 class Player {
   constructor() {
-    // Player position (grid-based) - now in original grid coordinates
+    // Player position (grid-based) in original grid coordinates
     this.x = 1;
     this.y = 1;
     this.direction = DIRECTIONS.EAST; // EAST = 0 degrees

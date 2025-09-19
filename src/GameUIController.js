@@ -4,7 +4,15 @@ import { Engine } from './engine/index.js';
 import Renderer from './renderer.js';
 import Minimap from './Minimap.js';
 import { GAME_CONSTANTS } from './constants.js';
-import { directionToAngle, angleToDirection } from './utils.js';
+import { 
+  directionToAngle, 
+  angleToDirection,
+  isAnimationComplete,
+  getAnimationProgressFactor,
+  getMoveProgress,
+  getCurrentFrame,
+  interpolateAngle
+} from './utils.js';
 import { TrigTables } from './trigTables.js';
 
 class GameUIController {
@@ -147,7 +155,7 @@ class GameUIController {
         this.currentAnimation = {
           type: 'rotate',
           startDirection: response.stateUpdate.player.direction, // Use old direction
-          endDirection: anim.targetDirection, // Use new direction from animation
+          endDirection: anim.targetDirection, // Direction after animation completes
           finalAngle: endAngle // Pass the final angle to avoid re-interpolation
         };
       }
@@ -175,7 +183,7 @@ class GameUIController {
     this.animationProgress += deltaTime;
     
     // Check if animation is complete
-    if (this.animationProgress >= GAME_CONSTANTS.MOVE_DURATION) {
+    if (isAnimationComplete(this.animationProgress, GAME_CONSTANTS.MOVE_DURATION)) {
       this.finishAnimation();
     }
   }
@@ -187,21 +195,16 @@ class GameUIController {
     }
     
     // Calculate interpolation factor (0 to 1)
-    const progress = Math.min(this.animationProgress / GAME_CONSTANTS.MOVE_DURATION, 1);
+    const progress = getAnimationProgressFactor(this.animationProgress, GAME_CONSTANTS.MOVE_DURATION);
     
     // For rotation, we need to handle angle interpolation correctly
     if (this.animationType === 'turn') {
       // Convert directions to angles
-    const fromAngle = directionToAngle(this.currentPlayerState.direction);
-    const toAngle = directionToAngle(this.targetPlayerState.direction);
+      const fromAngle = directionToAngle(this.currentPlayerState.direction);
+      const toAngle = directionToAngle(this.targetPlayerState.direction);
       
       // Handle angle interpolation across the 0/2π boundary
-      let deltaAngle = toAngle - fromAngle;
-      if (deltaAngle > Math.PI) deltaAngle -= 2 * Math.PI;
-      if (deltaAngle < -Math.PI) deltaAngle += 2 * Math.PI;
-      
-      // Calculate interpolated angle
-      const interpolatedAngle = fromAngle + deltaAngle * progress;
+      const interpolatedAngle = interpolateAngle(fromAngle, toAngle, progress);
       
       // Store the interpolated angle in the animation object for the renderer
       if (this.currentAnimation && this.currentAnimation.type === 'rotate') {
@@ -233,21 +236,6 @@ class GameUIController {
     this.cachedInterpolatedState.direction = this.currentPlayerState.direction;
     
     return this.cachedInterpolatedState;
-  }
-  
-  // Interpolate direction with proper angle handling
-  interpolateDirection(fromDir, toDir, progress) {
-    // Convert directions to angles
-    const fromAngle = directionToAngle(fromDir);
-    const toAngle = directionToAngle(toDir);
-    
-    // Handle angle interpolation across the 0/2π boundary
-    let deltaAngle = toAngle - fromAngle;
-    if (deltaAngle > Math.PI) deltaAngle -= 2 * Math.PI;
-    if (deltaAngle < -Math.PI) deltaAngle += 2 * Math.PI;
-    
-    const interpolatedAngle = fromAngle + deltaAngle * progress;
-    return angleToDirection(interpolatedAngle);
   }
   
   // Finish animation and process next command
@@ -289,7 +277,7 @@ class GameUIController {
     }
     
     // Convert animation progress to the format expected by the renderer
-    const moveProgress = this.animationProgress * GAME_CONSTANTS.MOVE_FRAMES / GAME_CONSTANTS.MOVE_DURATION;
+    const moveProgress = getMoveProgress(this.animationProgress, GAME_CONSTANTS.MOVE_FRAMES, GAME_CONSTANTS.MOVE_DURATION);
     
     this.renderer.render(
       ctx,
@@ -322,7 +310,7 @@ class GameUIController {
     }
     
     // Convert animation progress to the format expected by the minimap
-    const currentFrame = Math.floor(this.animationProgress * GAME_CONSTANTS.MOVE_FRAMES / GAME_CONSTANTS.MOVE_DURATION);    
+    const currentFrame = getCurrentFrame(this.animationProgress, GAME_CONSTANTS.MOVE_FRAMES, GAME_CONSTANTS.MOVE_DURATION);    
     
     this.minimap.render(
       ctx,

@@ -24,7 +24,7 @@ export class TrigTables {
   static totalAngles = 0;
   static halfFovIndex = 0;
 
-    // In trigTables.js - modify initialize to use constants
+    // Initialize trigonometric tables with constants from game settings
     static initialize() {
     if (this.#initialized) return;
     

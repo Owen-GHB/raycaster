@@ -3,6 +3,7 @@
 import { GAME_CONSTANTS } from './constants.js';
 import { originalGrid, originalHorizontalWalls, originalVerticalWalls } from './engine/map.js';
 import { TrigTables } from './trigTables.js';
+import { getPlayerCenterCoordinate } from './utils.js';
 
 class Minimap {
   constructor(width, height) {
@@ -78,9 +79,9 @@ class Minimap {
       ctx.stroke();
     }
     
-    // Draw player (player coordinates are now in original grid coordinates)
-    const playerCenterX = playerX + 0.5;
-    const playerCenterY = playerY + 0.5;
+    // Draw player (player coordinates are in original grid coordinates)
+    const playerCenterX = getPlayerCenterCoordinate(playerX);
+    const playerCenterY = getPlayerCenterCoordinate(playerY);
     
     // Convert direction to angle index for rendering
     const playerAngleIndex = TrigTables.directionToAngleIndex(playerDirection);
