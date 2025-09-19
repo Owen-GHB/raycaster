@@ -2,6 +2,7 @@ import { h } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import GameUIController from './GameUIController';
 import Controls from './controls';
+import { GAME_CONSTANTS } from './constants.js';
 
 export default function App() {
   const canvasRef = useRef(null);
@@ -16,8 +17,8 @@ export default function App() {
   useEffect(() => {
     const canvas = canvasRef.current;
     const minimapCanvas = minimapCanvasRef.current;
-    canvas.width = 800;
-    canvas.height = 600;
+    canvas.width = GAME_CONSTANTS.CANVAS_WIDTH;
+    canvas.height = GAME_CONSTANTS.CANVAS_HEIGHT;
     
     // Set up minimap canvas
     minimapCanvas.width = 140;

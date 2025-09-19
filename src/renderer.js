@@ -3,6 +3,7 @@
 import { GAME_CONSTANTS } from './constants.js';
 import Raycaster from './raycaster.js';
 import { directionToAngle } from './utils.js';
+import { TrigTables } from './trigTables.js';
 
 // Use the explosion factor from constants
 const EXPLOSION_FACTOR = GAME_CONSTANTS.EXPLOSION_FACTOR;
@@ -12,15 +13,18 @@ class Renderer {
     this.width = width;
     this.height = height;
     
-    // Initialize trigonometric lookup tables in Raycaster
-    Raycaster.initializeTrigTables(width);
-    
     // Precomputed row distance table for floor/ceiling rendering
     this.rowDistance = new Float32Array(Math.floor(height / 2));
     this.initializeRowDistanceTable();
 
     // Precompute constants for floor casting
     this.halfHeight = Math.floor(this.height / 2);
+
+    // Precompute floor rendering vectors for ALL possible angles
+    this.precomputedFloorVectors = this.initializeFloorVectorsTable();
+
+    // Preallocate reusable wall vectors array
+    this.reusableWallVectors = new Array(this.width);
     
     // Preallocate the main canvas buffer
     this.mainImageData = new ImageData(this.width, this.height);
@@ -62,6 +66,38 @@ class Renderer {
     }
   }
 
+  initializeFloorVectorsTable() {
+      const totalAngles = TrigTables.totalAngles;
+      const halfHeight = this.halfHeight;
+      const width = this.width;
+      
+      const table = new Array(totalAngles);
+      
+      for (let angleIndex = 0; angleIndex < totalAngles; angleIndex++) {
+          const cosLeft = TrigTables.cosMinusHalfFov(angleIndex);
+          const sinLeft = TrigTables.sinMinusHalfFov(angleIndex);
+          const cosRight = TrigTables.cosPlusHalfFov(angleIndex);
+          const sinRight = TrigTables.sinPlusHalfFov(angleIndex);
+          
+          const angleVectors = new Array(halfHeight);
+          
+          for (let y = 0; y < halfHeight; y++) {
+              const rowDist = this.rowDistance[y];
+              angleVectors[y] = {
+                  startX: rowDist * cosLeft,      // Relative to origin
+                  startY: rowDist * sinLeft,      // Relative to origin
+                  stepX: (rowDist * (cosRight - cosLeft)) / width,
+                  stepY: (rowDist * (sinRight - sinLeft)) / width
+              };
+          }
+          
+          table[angleIndex] = angleVectors;
+      }
+      
+      console.log(`Precomputed floor vectors for ${totalAngles} angles`);
+      return table;
+  }
+
   // Call this after the floor texture loads
   setupFloorRendering() {
     if (this.floorTextureLoaded && this.floorTexture) {
@@ -90,16 +126,26 @@ class Renderer {
   
   // Load textures
   loadTextures() {
-    // Load wall texture
+    // Load wall texture - CREATE FIRST, THEN SET HANDLERS
     this.wallTexture = new Image();
-    this.wallTexture.src = './wall.png';
-    
-    // Set flag when wall texture is loaded
     this.wallTexture.onload = () => {
       this.textureLoaded = true;
+      
+      // PRECOMPUTE WALL TEXTURE PROPERTIES
+      this.wallTexWidth = this.wallTexture.width;
+      this.wallTexHeight = this.wallTexture.height;
+      
+      this.wallTexWidthMask = this.wallTexWidth - 1;
+      this.wallTexHeightMask = this.wallTexHeight - 1;
+      
+      this.wallTexIsPowerOfTwo = (this.wallTexWidth & this.wallTexWidthMask) === 0 &&
+                                (this.wallTexHeight & this.wallTexHeightMask) === 0;
+      
+      console.log(`Wall texture loaded: ${this.wallTexWidth}x${this.wallTexHeight}, powerOfTwo: ${this.wallTexIsPowerOfTwo}`);
+      
       const texCanvas = document.createElement('canvas');
-      texCanvas.width = this.wallTexture.width;
-      texCanvas.height = this.wallTexture.height;
+      texCanvas.width = this.wallTexWidth;
+      texCanvas.height = this.wallTexHeight;
       const texCtx = texCanvas.getContext('2d');
       texCtx.drawImage(this.wallTexture, 0, 0);
       const imageData = texCtx.getImageData(0, 0, texCanvas.width, texCanvas.height);
@@ -112,12 +158,27 @@ class Renderer {
       this.textureLoaded = false;
     };
     
-    // Load floor texture
-    this.floorTexture = new Image();
-    this.floorTexture.src = './floor.png';
+    this.wallTexture.src = './wall.png'; // SET SRC AFTER HANDLERS
     
+    // Load floor texture - SAME PATTERN
+    this.floorTexture = new Image();
     this.floorTexture.onload = () => {
       this.floorTextureLoaded = true;
+      
+      // PRECOMPUTE TEXTURE PROPERTIES (ONCE)
+      this.floorTexWidth = this.floorTexture.width;
+      this.floorTexHeight = this.floorTexture.height;
+      
+      // Precompute masks for power-of-two optimization
+      this.floorTexWidthMask = this.floorTexWidth - 1;
+      this.floorTexHeightMask = this.floorTexHeight - 1;
+      
+      // Check if texture dimensions are power of two
+      this.floorTexIsPowerOfTwo = (this.floorTexWidth & this.floorTexWidthMask) === 0 &&
+                                  (this.floorTexHeight & this.floorTexHeightMask) === 0;
+      
+      console.log(`Floor texture loaded: ${this.floorTexWidth}x${this.floorTexHeight}, powerOfTwo: ${this.floorTexIsPowerOfTwo}`);
+      
       this.setupFloorRendering();
     };
     
@@ -126,12 +187,27 @@ class Renderer {
       this.floorTextureLoaded = false;
     };
     
-    // Load ceiling texture
-    this.ceilingTexture = new Image();
-    this.ceilingTexture.src = './ceiling.png';
+    this.floorTexture.src = './floor.png'; // SET SRC AFTER HANDLERS
     
+    // Load ceiling texture - SAME PATTERN
+    this.ceilingTexture = new Image();
     this.ceilingTexture.onload = () => {
       this.ceilingTextureLoaded = true;
+      
+      // PRECOMPUTE TEXTURE PROPERTIES (ONCE)
+      this.ceilingTexWidth = this.ceilingTexture.width;
+      this.ceilingTexHeight = this.ceilingTexture.height;
+      
+      // Precompute masks for power-of-two optimization
+      this.ceilingTexWidthMask = this.ceilingTexWidth - 1;
+      this.ceilingTexHeightMask = this.ceilingTexHeight - 1;
+      
+      // Check if texture dimensions are power of two
+      this.ceilingTexIsPowerOfTwo = (this.ceilingTexWidth & this.ceilingTexWidthMask) === 0 &&
+                                    (this.ceilingTexHeight & this.ceilingTexHeightMask) === 0;
+      
+      console.log(`Ceiling texture loaded: ${this.ceilingTexWidth}x${this.ceilingTexHeight}, powerOfTwo: ${this.ceilingTexIsPowerOfTwo}`);
+      
       this.setupCeilingRendering();
     };
     
@@ -139,6 +215,8 @@ class Renderer {
       console.error('Failed to load ceiling texture');
       this.ceilingTextureLoaded = false;
     };
+    
+    this.ceilingTexture.src = './ceiling.png'; // SET SRC AFTER HANDLERS
   }
   
   // Render the scene
@@ -149,15 +227,15 @@ class Renderer {
 
     this.mainBuffer32.fill(0); // Fill with transparent black
 
-    const texWidth = this.floorTexture.width;
-    const texHeight = this.floorTexture.height;
+    const texWidth = this.floorTexWidth;
+    const texHeight = this.floorTexHeight;
 
     // Convert player coordinates from original to exploded grid for raycasting
     const explodedPlayerX = playerX * EXPLOSION_FACTOR;
     const explodedPlayerY = playerY * EXPLOSION_FACTOR;
     
-    // Convert direction to angle for raycasting
-    const playerAngle = directionToAngle(playerDirection);
+    // Convert direction to angle index for raycasting
+    const playerAngleIndex = TrigTables.directionToAngleIndex(playerDirection);
     
     // If moving, adjust movement deltas to exploded coordinates
     let adjustedCurrentMove = currentMove;
@@ -169,24 +247,24 @@ class Renderer {
       };
     }
 
-    // If moving, calculate intermediate angle
-    let actualAngle = playerAngle;
+    // If moving, calculate intermediate angle index
+    let actualAngleIndex = playerAngleIndex;
     if (isMoving && currentMove && currentMove.type === 'rotate') {
-      // Check if we have a pre-computed interpolated angle
-      if (currentMove.interpolatedAngle !== undefined) {
-        // Use the pre-computed angle to avoid double interpolation
-        actualAngle = currentMove.interpolatedAngle;
+      // Check if we have a pre-computed interpolated angle index
+      if (currentMove.interpolatedAngleIndex !== undefined) {
+        actualAngleIndex = currentMove.interpolatedAngleIndex;
       } else {
-        // Fall back to the original interpolation logic
         const p = moveProgress / GAME_CONSTANTS.MOVE_FRAMES;
-        // Convert start and end directions to angles for interpolation
-        const startAngle = directionToAngle(currentMove.startDirection);
-        const endAngle = directionToAngle(currentMove.endDirection);
-        // Handle angle interpolation across the 0/2π boundary
-        let deltaAngle = endAngle - startAngle;
-        if (deltaAngle > Math.PI) deltaAngle -= 2 * Math.PI;
-        if (deltaAngle < -Math.PI) deltaAngle += 2 * Math.PI;
-        actualAngle = startAngle + deltaAngle * p;
+        const startAngleIndex = TrigTables.directionToAngleIndex(currentMove.startDirection);
+        const endAngleIndex = TrigTables.directionToAngleIndex(currentMove.endDirection);
+        
+        let delta = endAngleIndex - startAngleIndex;
+        const totalAngles = TrigTables.totalAngles;
+        
+        if (delta > totalAngles / 2) delta -= totalAngles;
+        if (delta < -totalAngles / 2) delta += totalAngles;
+        
+        actualAngleIndex = Math.round((startAngleIndex + delta * p + totalAngles) % totalAngles);
       }
     }
     
@@ -208,28 +286,18 @@ class Renderer {
         // Precompute values needed ONCE
         const originalPlayerX = floorX;
         const originalPlayerY = floorY;
-        const halfFov = GAME_CONSTANTS.FOV / 2;
 
         const UNROLL_FACTOR = 8;
         const widthRemainder = this.width % UNROLL_FACTOR;
 
         // PRECOMPUTE: Direction vectors for left and right edges of the screen
-        const cosLeftEdge = Math.cos(actualAngle - halfFov);
-        const sinLeftEdge = Math.sin(actualAngle - halfFov);
-        const cosRightEdge = Math.cos(actualAngle + halfFov);
-        const sinRightEdge = Math.sin(actualAngle + halfFov);
+        const cosLeftEdge = TrigTables.cosMinusHalfFov(actualAngleIndex);
+        const sinLeftEdge = TrigTables.sinMinusHalfFov(actualAngleIndex);
+        const cosRightEdge = TrigTables.cosPlusHalfFov(actualAngleIndex);
+        const sinRightEdge = TrigTables.sinPlusHalfFov(actualAngleIndex);
 
         // Precompute all row vectors for this frame
-        const frameRowVectors = new Array(this.height - this.halfHeight - 1);
-        for (let y = 0; y < frameRowVectors.length; y++) {
-            const rowDist = this.rowDistance[y];
-            frameRowVectors[y] = {
-                startX: originalPlayerX + rowDist * cosLeftEdge,
-                startY: originalPlayerY + rowDist * sinLeftEdge,
-                stepX: (rowDist * (cosRightEdge - cosLeftEdge)) / this.width,
-                stepY: (rowDist * (sinRightEdge - sinLeftEdge)) / this.width
-            };
-        }
+        const frameRowVectors = this.precomputedFloorVectors[actualAngleIndex];
 
         let pixelsDrawn = 0;
 
@@ -242,8 +310,8 @@ class Renderer {
             const rowVec = frameRowVectors[rowIndex];
 
             // Use precomputed positions
-            const floorXLeft = rowVec.startX;
-            const floorYLeft = rowVec.startY;
+            const floorXLeft = originalPlayerX + rowVec.startX;
+            const floorYLeft = originalPlayerY + rowVec.startY;
             const floorStepX = rowVec.stepX;
             const floorStepY = rowVec.stepY;
 
@@ -265,8 +333,17 @@ class Renderer {
                     // Calculate texture coordinates
                     const fx = (currentFloorX * texWidth) | 0;
                     const fy = (currentFloorY * texHeight) | 0;
-                    const texX = fx % texWidth;
-                    const texY = fy % texHeight;
+                    let texX, texY;
+
+                    if (this.floorTexIsPowerOfTwo) {
+                      // Use bitwise AND for power-of-two textures (MUCH faster)
+                      texX = fx & this.floorTexWidthMask;
+                      texY = fy & this.floorTexHeightMask;
+                    } else {
+                      // Fallback to modulo for non-power-of-two textures
+                      texX = fx % texWidth;
+                      texY = fy % texHeight;
+                    }
                     const texIndex = texY * texWidth + texX;
                     
                     // Write floor pixel
@@ -288,8 +365,17 @@ class Renderer {
             for (let screenX = this.width - widthRemainder; screenX < this.width; screenX++) {
                 const fx = (currentFloorX * texWidth) | 0;
                 const fy = (currentFloorY * texHeight) | 0;
-                const texX = fx % texWidth;
-                const texY = fy % texHeight;
+                let texX, texY;
+
+                if (this.floorTexIsPowerOfTwo) {
+                  // Use bitwise AND for power-of-two textures (MUCH faster)
+                  texX = fx & this.floorTexWidthMask;
+                  texY = fy & this.floorTexHeightMask;
+                } else {
+                  // Fallback to modulo for non-power-of-two textures
+                  texX = fx % texWidth;
+                  texY = fy % texHeight;
+                }
                 const texIndex = texY * texWidth + texX;
                 
                 // Write floor pixel
@@ -306,9 +392,6 @@ class Renderer {
                 currentFloorY += floorStepY;
             }
         }
-
-        console.log(`Floor+Ceiling: ${pixelsDrawn} pixels drawn`);
-
     } else {
         // Fallback: solid colors
         ctx.fillStyle = '#1b1b1bff'; // Ceiling
@@ -320,9 +403,9 @@ class Renderer {
     floorEnd = performance.now();
 
     // -- PRECOMPUTE RAY DIRECTIONS FIRST --
-    const rayDirs = Raycaster.precomputeRayDirections(actualAngle, this.width);
-    const playerDirX = Math.cos(actualAngle);
-    const playerDirY = Math.sin(actualAngle);
+    const rayDirs = Raycaster.precomputeRayDirections(actualAngleIndex);
+    const playerDirX = TrigTables.cos(actualAngleIndex);
+    const playerDirY = TrigTables.sin(actualAngleIndex);
 
     // Define texture dimensions (should be available from class properties)
     const wallTexWidth = this.wallTexture ? this.wallTexture.width : 512;
@@ -333,9 +416,10 @@ class Renderer {
     let wallStripesDrawn = 0;
 
     // Precompute all wall strip vectors for this frame
-    const wallVectors = new Array(this.width);
+    const wallVectors = this.reusableWallVectors;
 
     for (let x = 0; x < this.width; x++) {
+      
       const rayDirX = rayDirs[x].x;
       const rayDirY = rayDirs[x].y;
       
@@ -365,7 +449,12 @@ class Renderer {
       const sliceHeight = wallBottom - wallTop;
 
       // Texture coordinates
-      let texX = Math.floor(ray.wallX * wallTexWidth);
+      let texX;
+      if (this.wallTexIsPowerOfTwo) {
+        texX = Math.floor(ray.wallX * this.wallTexWidth) & this.wallTexWidthMask;
+      } else {
+        texX = Math.floor(ray.wallX * this.wallTexWidth) % this.wallTexWidth;
+      }
       if ((ray.side === 0 && rayDirX > 0) || (ray.side === 1 && rayDirY < 0)) {
         texX = wallTexWidth - texX - 1;
       }
@@ -394,22 +483,30 @@ class Renderer {
       const { wallTop, wallBottom, sliceHeight, texX, texStepY, side, isThinWall } = vector;
 
       if (this.textureLoaded && this.wallTexture && this.wallTextureData32) {
-        // Texture-based rendering
         let texPosY = 0;
         
         for (let screenY = wallTop; screenY < wallBottom; screenY++) {
-          const texY = Math.floor(texPosY) % wallTexHeight;
-          texPosY += texStepY;
-
-          const texIndex = texY * wallTexWidth + texX;
+          const texY = Math.floor(texPosY) % this.wallTexHeight; // KEEP ORIGINAL Y LOGIC
+          
+          // Only optimize X coordinate (this is the one that uses wallX)
+          let finalTexX;
+          if (this.wallTexIsPowerOfTwo) {
+            finalTexX = texX & this.wallTexWidthMask;
+          } else {
+            finalTexX = texX % this.wallTexWidth;
+          }
+          
+          const texIndex = texY * this.wallTexWidth + finalTexX;
           let color = this.wallTextureData32[texIndex];
-
+          
           if (side === 1) {
             color = ((color & 0xfefefe) >> 1) | (color & 0xff000000);
           }
-
+          
           const pixelIndex = screenY * this.width + x;
           this.mainBuffer32[pixelIndex] = color;
+          
+          texPosY += texStepY;
         }
       } else {
         // Solid color fallback
@@ -427,10 +524,12 @@ class Renderer {
       wallStripesDrawn++;
     }
 
+    wallEnd = performance.now();
+
     // -- FINAL RENDER TO CANVAS --
     ctx.putImageData(this.mainImageData, 0, 0);
 
-    wallEnd = performance.now();
+    
 
     // -- RENDER PERFORMANCE LOGGING --
     const renderEnd = performance.now();

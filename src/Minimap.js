@@ -1,8 +1,8 @@
-// Minimap component
+// Minimap component - OPTIMIZED WITH TRIG TABLES
 
 import { GAME_CONSTANTS } from './constants.js';
 import { originalGrid, originalHorizontalWalls, originalVerticalWalls } from './engine/map.js';
-import { directionToAngle } from './utils.js';
+import { TrigTables } from './trigTables.js';
 
 class Minimap {
   constructor(width, height) {
@@ -11,7 +11,7 @@ class Minimap {
   }
   
   // Render minimap
-  render(ctx, playerX, playerY, playerDirection, isMoving, currentMove, moveProgress) {
+  render(ctx, playerX, playerY, playerDirection, isMoving, currentMove, currentFrame) {
     // Use original grid dimensions for minimap (8x8)
     const originalMapWidth = 8;
     const originalMapHeight = 8;
@@ -82,28 +82,32 @@ class Minimap {
     const playerCenterX = playerX + 0.5;
     const playerCenterY = playerY + 0.5;
     
-    // Convert direction to angle for rendering
-    const playerAngle = directionToAngle(playerDirection);
+    // Convert direction to angle index for rendering
+    const playerAngleIndex = TrigTables.directionToAngleIndex(playerDirection);
     
     // If moving, calculate intermediate position
     let actualX = playerCenterX;
     let actualY = playerCenterY;
-    let actualPlayerAngle = playerAngle;
+    let actualPlayerAngleIndex = playerAngleIndex;
     
     if (isMoving && currentMove) {
-      const progress = moveProgress / GAME_CONSTANTS.MOVE_FRAMES;
       if (currentMove.type === 'move') {
-        actualX = playerCenterX + currentMove.dx * progress;
-        actualY = playerCenterY + currentMove.dy * progress;
+        // Integer-based movement interpolation
+        actualX = playerCenterX + (currentMove.dx * currentFrame) / GAME_CONSTANTS.MOVE_FRAMES;
+        actualY = playerCenterY + (currentMove.dy * currentFrame) / GAME_CONSTANTS.MOVE_FRAMES;
       } else if (currentMove.type === 'rotate') {
-        // Convert start and end directions to angles for interpolation
-        const startAngle = directionToAngle(currentMove.startDirection);
-        const endAngle = directionToAngle(currentMove.endDirection);
-        // Handle angle interpolation across the 0/2π boundary
-        let deltaAngle = endAngle - startAngle;
-        if (deltaAngle > Math.PI) deltaAngle -= 2 * Math.PI;
-        if (deltaAngle < -Math.PI) deltaAngle += 2 * Math.PI;
-        actualPlayerAngle = startAngle + deltaAngle * progress;
+        const startAngleIndex = TrigTables.directionToAngleIndex(currentMove.startDirection);
+        const endAngleIndex = TrigTables.directionToAngleIndex(currentMove.endDirection);
+        
+        let delta = endAngleIndex - startAngleIndex;
+        const totalAngles = TrigTables.totalAngles;
+        
+        if (delta > totalAngles / 2) delta -= totalAngles;
+        if (delta < -totalAngles / 2) delta += totalAngles;
+        
+        // Discrete angle steps - no floating point!
+        actualPlayerAngleIndex = startAngleIndex + Math.round((delta * currentFrame) / GAME_CONSTANTS.MOVE_FRAMES);
+        actualPlayerAngleIndex = (actualPlayerAngleIndex + totalAngles) % totalAngles;
       }
     }
     
@@ -116,15 +120,15 @@ class Minimap {
     ctx.arc(playerScreenX, playerScreenY, Math.min(cellWidth, cellHeight) / 3, 0, Math.PI * 2);
     ctx.fill();
     
-    // Draw player direction as a line
+    // Draw player direction as a line - USING TRIG TABLE LOOKUPS!
     const dirLength = Math.min(cellWidth, cellHeight) / 2;
     ctx.strokeStyle = '#3498db';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(playerScreenX, playerScreenY);
     ctx.lineTo(
-      playerScreenX + Math.cos(actualPlayerAngle) * dirLength,
-      playerScreenY + Math.sin(actualPlayerAngle) * dirLength
+      playerScreenX + TrigTables.cos(actualPlayerAngleIndex) * dirLength,
+      playerScreenY + TrigTables.sin(actualPlayerAngleIndex) * dirLength
     );
     ctx.stroke();
   }

@@ -20,9 +20,13 @@ export const GAME_CONSTANTS = {
   ROTATION_ANGLE: Math.PI / 2, // 90 degrees
   
   // Floor/Ceiling texturing
-  TEX_SIZE: 400, // Floor texture size (400x400)
-  FLAT_TEX_SCALE: 400 / 64, // Texture scale (TEX_SIZE / EXPLOSION_FACTOR)
+  TEX_SIZE: 512, // Floor texture size (512x512)
+  FLAT_TEX_SCALE: 512 / 64, // Texture scale (TEX_SIZE / EXPLOSION_FACTOR)
   EYE_HEIGHT: 0.5, // Camera height relative to sector height
+
+  // Canvas dimensions
+  CANVAS_WIDTH: 800,
+  CANVAS_HEIGHT: 600,
 
   // Floor texture movement
   FLOOR_MOVE_SPEED: 0.5, // Speed of floor texture movement

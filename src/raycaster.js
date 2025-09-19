@@ -3,6 +3,7 @@
 
 import { originalGrid, originalHorizontalWalls, originalVerticalWalls, explodeGrid, explodeHorizontalWalls, explodeVerticalWalls } from './engine/map.js';
 import { GAME_CONSTANTS } from './constants.js';
+import { TrigTables } from './trigTables.js';
 
 // Use the explosion factor from constants
 const EXPLOSION_FACTOR = GAME_CONSTANTS.EXPLOSION_FACTOR;
@@ -22,64 +23,31 @@ class Raycaster {
   // Cache for last player angle and ray directions to avoid redundant calculations
   static lastPlayerAngle = null;
   static cachedRayDirs = null;
-  static cachedRelativeCos = null;
-  static cachedRelativeSin = null;
-  
-  // Initialize trigonometric lookup tables for improved raycasting performance
-  // This precomputes cosine and sine values for relative ray angles to avoid
-  // expensive trigonometric calculations during rendering
-  static initializeTrigTables(width) {
-    // Only initialize if width has changed or tables haven't been initialized
-    if (Raycaster.width === width && Raycaster.relativeCosTable !== null && Raycaster.relativeSinTable !== null) {
-      return;
-    }
-    
-    // Store the width for which tables were computed
-    Raycaster.width = width;
-    
-    // Create tables
-    Raycaster.relativeCosTable = new Array(width);
-    Raycaster.relativeSinTable = new Array(width);
-    
-    // Precompute cosine and sine values for relative angles for each column
-    const halfFOV = GAME_CONSTANTS.FOV / 2;
-    for (let x = 0; x < width; x++) {
-      const relativeAngle = (x / width) * GAME_CONSTANTS.FOV - halfFOV;
-      Raycaster.relativeCosTable[x] = Math.cos(relativeAngle);
-      Raycaster.relativeSinTable[x] = Math.sin(relativeAngle);
-    }
-  }
 
-  static precomputeRayDirections(playerAngle, width) {
-    // Return early if we have valid cache
-    if (Raycaster.lastPlayerAngle === playerAngle && Raycaster.cachedRayDirs) {
-      return Raycaster.cachedRayDirs;
+  static precomputeRayDirections(playerAngleIndex) { // Remove width parameter
+    const playerCos = TrigTables.cos(playerAngleIndex);
+    const playerSin = TrigTables.sin(playerAngleIndex);
+    const width = GAME_CONSTANTS.CANVAS_WIDTH; // Use constants
+    
+    // Cache check
+    if (this.lastPlayerAngleIndex === playerAngleIndex && this.cachedRayDirs) {
+      return this.cachedRayDirs;
     }
     
-    // Cache miss - compute fresh
-    Raycaster.lastPlayerAngle = playerAngle;
-    // Now we will create an array of enriched objects
-    Raycaster.cachedRayDirs = new Array(width);
-    
-    const halfFOV = GAME_CONSTANTS.FOV / 2;
-    const playerCos = Math.cos(playerAngle);
-    const playerSin = Math.sin(playerAngle);
+    this.lastPlayerAngleIndex = playerAngleIndex;
+    this.cachedRayDirs = new Array(width);
     
     for (let x = 0; x < width; x++) {
-      const relativeAngle = (x / width) * GAME_CONSTANTS.FOV - halfFOV;
-      const relativeCos = Math.cos(relativeAngle);
-      const relativeSin = Math.sin(relativeAngle);
+      const relativeCos = TrigTables.relativeCosTable[x];
+      const relativeSin = TrigTables.relativeSinTable[x];
       
-      // Calculate the final ray direction vector
       const rayDirX = playerCos * relativeCos - playerSin * relativeSin;
       const rayDirY = playerSin * relativeCos + playerCos * relativeSin;
       
-      // Precompute the inverse values for DDA!
       const deltaDistX = Math.abs(1 / rayDirX);
       const deltaDistY = Math.abs(1 / rayDirY);
       
-      // Store an object with all the precomputed goodies for this ray
-      Raycaster.cachedRayDirs[x] = {
+      this.cachedRayDirs[x] = {
         x: rayDirX,
         y: rayDirY,
         deltaDistX: deltaDistX,
@@ -87,15 +55,13 @@ class Raycaster {
       };
     }
     
-    return Raycaster.cachedRayDirs;
+    return this.cachedRayDirs;
   }
 
   // Call this when screen size changes or on level load
   static invalidateCache() {
     Raycaster.lastPlayerAngle = null;
     Raycaster.cachedRayDirs = null;
-    Raycaster.cachedRelativeCos = null;
-    Raycaster.cachedRelativeSin = null;
   }
 
   // Cast a ray and return distance to wall
@@ -202,7 +168,6 @@ class Raycaster {
 
       // ---------- texture coordinate (pushed + nudged) ----------
       const pushBack = 0.08;
-      const wolfOffset = 0.00125;
 
       let hitX, hitY;
       if (side === 0) { // EW wall
@@ -212,9 +177,6 @@ class Raycaster {
         hitX = actualX + perpWallDist * rayDirX;
         hitY = mapY + (1 - stepY) / 2;
       }
-
-      hitX += wolfOffset * rayDirX; // half-texel **into** the tile
-      hitY += wolfOffset * rayDirY;
 
       // apply push-back after the nudge
       hitX -= pushBack * rayDirX;

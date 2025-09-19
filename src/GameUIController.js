@@ -5,6 +5,7 @@ import Renderer from './renderer.js';
 import Minimap from './Minimap.js';
 import { GAME_CONSTANTS } from './constants.js';
 import { directionToAngle, angleToDirection } from './utils.js';
+import { TrigTables } from './trigTables.js';
 
 class GameUIController {
   constructor(width, height) {
@@ -206,6 +207,11 @@ class GameUIController {
       if (this.currentAnimation && this.currentAnimation.type === 'rotate') {
         this.currentAnimation.interpolatedAngle = interpolatedAngle;
       }
+
+      // Also store the interpolated angle index for the renderer
+      if (this.currentAnimation && this.currentAnimation.type === 'rotate') {
+        this.currentAnimation.interpolatedAngleIndex = TrigTables.radiansToAngleIndex(interpolatedAngle);
+      }
       
       // Convert back to direction for the player state (but the renderer will use the actual angle)
       // Update cached object with interpolated values
@@ -316,7 +322,7 @@ class GameUIController {
     }
     
     // Convert animation progress to the format expected by the minimap
-    const moveProgress = this.animationProgress * GAME_CONSTANTS.MOVE_FRAMES / GAME_CONSTANTS.MOVE_DURATION;
+    const currentFrame = Math.floor(this.animationProgress * GAME_CONSTANTS.MOVE_FRAMES / GAME_CONSTANTS.MOVE_DURATION);    
     
     this.minimap.render(
       ctx,
@@ -325,7 +331,7 @@ class GameUIController {
       renderDirection,
       this.isAnimating,
       this.currentAnimation,
-      moveProgress
+      currentFrame
     );
   }
   
