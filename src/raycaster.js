@@ -68,22 +68,12 @@ class Raycaster {
   // Uses precomputed direction vectors for maximum performance
   // @param rayDirX, rayDirY - Precomputed direction of the ray (unit vector)
   // @param playerDirX, playerDirY - Precomputed direction of the player (unit vector)
-  static castRay(playerX, playerY, rayDirX, rayDirY, playerDirX, playerDirY, isMoving, currentMove, moveProgress) {
+  static castRay(playerX, playerY, rayDirX, rayDirY, playerDirX, playerDirY) {
       
       // ---------- ray origin ----------
-      // Center the player within the exploded cell
-      const playerCenterX = playerX + (EXPLOSION_FACTOR / 2);
-      const playerCenterY = playerY + (EXPLOSION_FACTOR / 2);
-      
-      // If moving, calculate intermediate position
-      let actualX = playerCenterX;
-      let actualY = playerCenterY;
-      
-      if (isMoving && currentMove && currentMove.type === 'move') {
-        const progress = moveProgress / GAME_CONSTANTS.MOVE_FRAMES;
-        actualX = playerCenterX + currentMove.dx * progress;
-        actualY = playerCenterY + currentMove.dy * progress;
-      }
+      // Player position is already centered by caller
+      let actualX = playerX;
+      let actualY = playerY;
 
       // safety offsets - use precomputed directions for collision detection
       actualX -= (GAME_CONSTANTS.COLLISION_MARGIN * EXPLOSION_FACTOR) * rayDirX;

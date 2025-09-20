@@ -20,7 +20,7 @@ class Renderer {
   }
   
   // Render the scene
-  render(ctx, playerX, playerY, playerDirection, isMoving, currentMove, moveProgress) {
+  render(ctx, floorX, floorY, explodedPlayerX, explodedPlayerY, playerAngleIndex) {
     // Start overall render timer
     const renderStart = performance.now();
     let floorStart, floorEnd, wallStart, wallEnd;
@@ -30,52 +30,8 @@ class Renderer {
     const texWidth = this.textureData.floorTexWidth;
     const texHeight = this.textureData.floorTexHeight;
 
-    // Convert player coordinates from original to exploded grid for raycasting
-    const explodedPlayerX = playerX * EXPLOSION_FACTOR;
-    const explodedPlayerY = playerY * EXPLOSION_FACTOR;
-    
-    // Convert direction to angle index for raycasting
-    const playerAngleIndex = TrigTables.directionToAngleIndex(playerDirection);
-    
-    // If moving, adjust movement deltas to exploded coordinates
-    let adjustedCurrentMove = currentMove;
-    if (isMoving && currentMove && currentMove.type === 'move') {
-      adjustedCurrentMove = {
-        ...currentMove,
-        dx: currentMove.dx * EXPLOSION_FACTOR,
-        dy: currentMove.dy * EXPLOSION_FACTOR
-      };
-    }
-
-    // If moving, calculate intermediate angle index
-    let actualAngleIndex = playerAngleIndex;
-    if (isMoving && currentMove && currentMove.type === 'rotate') {
-      // Check if we have a pre-computed interpolated angle index
-      if (currentMove.interpolatedAngleIndex !== undefined) {
-        actualAngleIndex = currentMove.interpolatedAngleIndex;
-      } else {
-        const p = moveProgress / GAME_CONSTANTS.MOVE_FRAMES;
-        const startAngleIndex = TrigTables.directionToAngleIndex(currentMove.startDirection);
-        const endAngleIndex = TrigTables.directionToAngleIndex(currentMove.endDirection);
-        
-        let delta = endAngleIndex - startAngleIndex;
-        const totalAngles = TrigTables.totalAngles;
-        
-        if (delta > totalAngles / 2) delta -= totalAngles;
-        if (delta < -totalAngles / 2) delta += totalAngles;
-        
-        actualAngleIndex = Math.round((startAngleIndex + delta * p + totalAngles) % totalAngles);
-      }
-    }
-    
-    // If moving, calculate intermediate position for floorcasting
-    let floorX = getPlayerCenterCoordinate(playerX);
-    let floorY = getPlayerCenterCoordinate(playerY);
-    if (isMoving && currentMove && currentMove.type === 'move') {
-      const p = GAME_CONSTANTS.FLOOR_MOVE_SPEED * moveProgress / GAME_CONSTANTS.MOVE_FRAMES;
-      floorX = getPlayerCenterCoordinate(playerX) + currentMove.dx * p;
-      floorY = getPlayerCenterCoordinate(playerY) + currentMove.dy * p;
-    }
+    // Player angle index is already provided by caller
+    const actualAngleIndex = playerAngleIndex;
 
     // -- FLOOR AND CEILING CASTING (SIMULTANEOUS) --
     floorStart = performance.now();
@@ -204,10 +160,7 @@ class Renderer {
         rayDirX,
         rayDirY,
         playerDirX,
-        playerDirY,
-        isMoving,
-        adjustedCurrentMove,
-        moveProgress
+        playerDirY
       );
 
       // Skip if no valid hit

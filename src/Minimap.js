@@ -12,7 +12,7 @@ class Minimap {
   }
   
   // Render minimap
-  render(ctx, playerX, playerY, playerDirection, isMoving, currentMove, currentFrame) {
+  render(ctx, playerX, playerY, playerAngleIndex) {
     // Use original grid dimensions for minimap (8x8)
     const originalMapWidth = 8;
     const originalMapHeight = 8;
@@ -38,34 +38,35 @@ class Minimap {
     ctx.strokeStyle = '#e74c3c';
     ctx.lineWidth = 3;
     // Horizontal walls are between rows, so we have 9 rows for 8 grid rows
-    for (let j = 0; j <= originalMapHeight; j++) {
-      for (let i = 0; i < originalMapWidth; i++) {
-        // Check if the original horizontal wall is present
-        if (originalHorizontalWalls[j][i] === 1) {
+    for (let i = 0; i < originalHorizontalWalls.length; i++) {
+      for (let j = 0; j < originalHorizontalWalls[0].length; j++) {
+        if (originalHorizontalWalls[i][j] === 1) {
           ctx.beginPath();
-          ctx.moveTo(i * cellWidth, j * cellHeight);
-          ctx.lineTo((i + 1) * cellWidth, j * cellHeight);
+          ctx.moveTo(j * cellWidth, i * cellHeight);
+          ctx.lineTo((j + 1) * cellWidth, i * cellHeight);
           ctx.stroke();
         }
       }
     }
     
     // Draw vertical walls (using original walls directly)
-    for (let j = 0; j < originalMapHeight; j++) {
-      for (let i = 0; i <= originalMapWidth; i++) {
-        // Check if the original vertical wall is present
-        if (originalVerticalWalls[j][i] === 1) {
+    ctx.strokeStyle = '#e74c3c';
+    ctx.lineWidth = 3;
+    // Vertical walls are between columns, so we have 9 columns for 8 grid columns
+    for (let i = 0; i < originalVerticalWalls.length; i++) {
+      for (let j = 0; j < originalVerticalWalls[0].length; j++) {
+        if (originalVerticalWalls[i][j] === 1) {
           ctx.beginPath();
-          ctx.moveTo(i * cellWidth, j * cellHeight);
-          ctx.lineTo(i * cellWidth, (j + 1) * cellHeight);
+          ctx.moveTo(j * cellWidth, i * cellHeight);
+          ctx.lineTo(j * cellWidth, (i + 1) * cellHeight);
           ctx.stroke();
         }
       }
     }
     
-    // Draw grid lines (lighter)
-    ctx.strokeStyle = '#7f8c8d';
-    ctx.lineWidth = 0.5;
+    // Draw grid lines
+    ctx.strokeStyle = '#555';
+    ctx.lineWidth = 1;
     for (let i = 0; i <= originalMapWidth; i++) {
       ctx.beginPath();
       ctx.moveTo(i * cellWidth, 0);
@@ -83,35 +84,14 @@ class Minimap {
     const playerCenterX = getPlayerCenterCoordinate(playerX);
     const playerCenterY = getPlayerCenterCoordinate(playerY);
     
-    // Convert direction to angle index for rendering
-    const playerAngleIndex = TrigTables.directionToAngleIndex(playerDirection);
+    // Player angle index is already provided by caller
+    const actualPlayerAngleIndex = playerAngleIndex;
     
-    // If moving, calculate intermediate position
-    let actualX = playerCenterX;
-    let actualY = playerCenterY;
-    let actualPlayerAngleIndex = playerAngleIndex;
+    // Calculate intermediate position (already interpolated by caller)
+    const actualX = playerCenterX;
+    const actualY = playerCenterY;
     
-    if (isMoving && currentMove) {
-      if (currentMove.type === 'move') {
-        // Integer-based movement interpolation
-        actualX = playerCenterX + (currentMove.dx * currentFrame) / GAME_CONSTANTS.MOVE_FRAMES;
-        actualY = playerCenterY + (currentMove.dy * currentFrame) / GAME_CONSTANTS.MOVE_FRAMES;
-      } else if (currentMove.type === 'rotate') {
-        const startAngleIndex = TrigTables.directionToAngleIndex(currentMove.startDirection);
-        const endAngleIndex = TrigTables.directionToAngleIndex(currentMove.endDirection);
-        
-        let delta = endAngleIndex - startAngleIndex;
-        const totalAngles = TrigTables.totalAngles;
-        
-        if (delta > totalAngles / 2) delta -= totalAngles;
-        if (delta < -totalAngles / 2) delta += totalAngles;
-        
-        // Discrete angle steps - no floating point!
-        actualPlayerAngleIndex = startAngleIndex + Math.round((delta * currentFrame) / GAME_CONSTANTS.MOVE_FRAMES);
-        actualPlayerAngleIndex = (actualPlayerAngleIndex + totalAngles) % totalAngles;
-      }
-    }
-    
+    // Convert to screen coordinates for rendering
     const playerScreenX = actualX * cellWidth;
     const playerScreenY = actualY * cellHeight;
     

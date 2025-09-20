@@ -13,7 +13,8 @@ import {
   getAnimationProgressFactor,
   getMoveProgress,
   getCurrentFrame,
-  interpolateAngle
+  interpolateAngle,
+  getPlayerCenterCoordinate
 } from './utils.js';
 import { TrigTables } from './trigTables.js';
 
@@ -279,67 +280,82 @@ class GameUIController {
   
   // Render the scene
   render(ctx) {
-    // For movement animations, pass the start position to the renderer
-    // For rotation animations or when not animating, pass the interpolated position
-    let renderX, renderY, renderDirection;
+    // Get the interpolated player state for rendering
+    const playerState = this.getInterpolatedPlayerState();
+    const renderX = playerState.x;
+    const renderY = playerState.y;
     
-    if (this.isAnimating && this.animationType === 'move') {
-      // For movement animations, pass the start position
-      renderX = this.currentPlayerState.x;
-      renderY = this.currentPlayerState.y;
-      renderDirection = this.currentPlayerState.direction;
+    // For rotation animations, use the pre-computed interpolated angle index
+    let playerAngleIndex;
+    if (this.isAnimating && this.animationType === 'turn' && 
+        this.currentAnimation && this.currentAnimation.interpolatedAngleIndex !== undefined) {
+      playerAngleIndex = this.currentAnimation.interpolatedAngleIndex;
     } else {
-      // For rotation animations or when not animating, pass the interpolated position
-      const playerState = this.getInterpolatedPlayerState();
-      renderX = playerState.x;
-      renderY = playerState.y;
-      renderDirection = playerState.direction;
+      // For movement animations or when not animating, convert direction to angle index
+      playerAngleIndex = TrigTables.directionToAngleIndex(playerState.direction);
     }
     
-    // Convert animation progress to the format expected by the renderer
-    const moveProgress = getMoveProgress(this.animationProgress, GAME_CONSTANTS.MOVE_FRAMES, GAME_CONSTANTS.MOVE_DURATION);
+    // Calculate coordinates for both floor (original grid) and walls (exploded grid)
+    let floorX, floorY, explodedPlayerX, explodedPlayerY;
+    
+    if (this.isAnimating && this.animationType === 'move' && this.currentAnimation) {
+      // For movement animations, we need to calculate precise positions for both systems
+      // Calculate progress factor (0 to 1)
+      const progress = getAnimationProgressFactor(this.animationProgress, GAME_CONSTANTS.MOVE_DURATION);
+      
+      // For floor casting: use half-speed progress to create sticky-feet illusion
+      const floorProgress = progress * GAME_CONSTANTS.FLOOR_MOVE_SPEED;
+      floorX = getPlayerCenterCoordinate(this.currentPlayerState.x) + this.currentAnimation.dx * floorProgress;
+      floorY = getPlayerCenterCoordinate(this.currentPlayerState.y) + this.currentAnimation.dy * floorProgress;
+      
+      // For wall casting: use full-speed progress
+      // Calculate base exploded coordinates and add centering offset
+      explodedPlayerX = (this.currentPlayerState.x + this.currentAnimation.dx * progress) * GAME_CONSTANTS.EXPLOSION_FACTOR + GAME_CONSTANTS.EXPLOSION_FACTOR / 2;
+      explodedPlayerY = (this.currentPlayerState.y + this.currentAnimation.dy * progress) * GAME_CONSTANTS.EXPLOSION_FACTOR + GAME_CONSTANTS.EXPLOSION_FACTOR / 2;
+    } else {
+      // For rotation animations or when not animating, use standard calculations
+      floorX = getPlayerCenterCoordinate(renderX);
+      floorY = getPlayerCenterCoordinate(renderY);
+      
+      // Convert player coordinates from original to exploded grid for raycasting
+      // Calculate base exploded coordinates and add centering offset
+      explodedPlayerX = renderX * GAME_CONSTANTS.EXPLOSION_FACTOR + GAME_CONSTANTS.EXPLOSION_FACTOR / 2;
+      explodedPlayerY = renderY * GAME_CONSTANTS.EXPLOSION_FACTOR + GAME_CONSTANTS.EXPLOSION_FACTOR / 2;
+    }
     
     this.renderer.render(
       ctx,
-      renderX,
-      renderY,
-      renderDirection,
-      this.isAnimating,
-      this.currentAnimation,
-      moveProgress
+      floorX,
+      floorY,
+      explodedPlayerX,
+      explodedPlayerY,
+      playerAngleIndex
     );
   }
   
   // Render minimap
   renderMinimap(ctx) {
-    // For movement animations, pass the start position to the minimap
-    // For rotation animations or when not animating, pass the interpolated position
-    let renderX, renderY, renderDirection;
+    // Get the interpolated player state for rendering
+    const playerState = this.getInterpolatedPlayerState();
+    const renderX = playerState.x;
+    const renderY = playerState.y;
+    const renderDirection = playerState.direction;
     
-    if (this.isAnimating && this.animationType === 'move') {
-      // For movement animations, pass the start position
-      renderX = this.currentPlayerState.x;
-      renderY = this.currentPlayerState.y;
-      renderDirection = this.currentPlayerState.direction;
+    // For rotation animations, use the pre-computed interpolated angle index
+    let playerAngleIndex;
+    if (this.isAnimating && this.animationType === 'turn' && 
+        this.currentAnimation && this.currentAnimation.interpolatedAngleIndex !== undefined) {
+      playerAngleIndex = this.currentAnimation.interpolatedAngleIndex;
     } else {
-      // For rotation animations or when not animating, pass the interpolated position
-      const playerState = this.getInterpolatedPlayerState();
-      renderX = playerState.x;
-      renderY = playerState.y;
-      renderDirection = playerState.direction;
+      // For movement animations or when not animating, convert direction to angle index
+      playerAngleIndex = TrigTables.directionToAngleIndex(renderDirection);
     }
-    
-    // Convert animation progress to the format expected by the minimap
-    const currentFrame = getCurrentFrame(this.animationProgress, GAME_CONSTANTS.MOVE_FRAMES, GAME_CONSTANTS.MOVE_DURATION);    
     
     this.minimap.render(
       ctx,
       renderX,
       renderY,
-      renderDirection,
-      this.isAnimating,
-      this.currentAnimation,
-      currentFrame
+      playerAngleIndex
     );
   }
   
