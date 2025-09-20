@@ -2,6 +2,8 @@
 
 import { Engine } from './engine/index.js';
 import Renderer from './renderer.js';
+import PreRender from './prerender.js';
+import TextureManager from './TextureManager.js';
 import Minimap from './Minimap.js';
 import { GAME_CONSTANTS } from './constants.js';
 import { 
@@ -23,8 +25,26 @@ class GameUIController {
     // Initialize engine
     this.engine = new Engine();
     
-    // Initialize renderer
-    this.renderer = new Renderer(width, height);
+    // Initialize prerender module
+    this.prerender = new PreRender(width, height);
+    
+    // Store precomputed data as a property
+    this.precomputedData = this.prerender.getPrecomputedData();
+    
+    // Initialize texture manager with callback to update renderer
+    this.textureManager = new TextureManager(() => {
+      console.log("All textures loaded, updating renderer");
+      this.renderer.updateTextureData(this.textureManager.getTextureData());
+    });
+    
+    // Store initial texture data as a property
+    this.textureData = this.textureManager.getTextureData();
+    
+    // Initialize renderer with precomputed data and initial texture data
+    this.renderer = new Renderer(this.precomputedData, this.textureData);
+    
+    // Load textures
+    this.textureManager.loadTextures();
     
     // Initialize minimap
     this.minimap = new Minimap(140, 140);

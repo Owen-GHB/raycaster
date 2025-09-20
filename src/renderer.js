@@ -2,226 +2,21 @@
 
 import { GAME_CONSTANTS } from './constants.js';
 import Raycaster from './raycaster.js';
-import { loadTexture, setupTextureProperties, createSamplingFunctions, getPlayerCenterCoordinate, setupTextureRendering } from './utils.js';
+import { getPlayerCenterCoordinate } from './utils.js';
 import { TrigTables } from './trigTables.js';
 
 // Use the explosion factor from constants
 const EXPLOSION_FACTOR = GAME_CONSTANTS.EXPLOSION_FACTOR;
 
 class Renderer {
-  constructor(width, height) {
-    this.width = width;
-    this.height = height;
+  constructor(precomputedData, textureData) {
+    // Store precomputed data and texture data as objects
+    this.precomputedData = precomputedData;
+    this.textureData = textureData;
     
-    // Precomputed row distance table for floor/ceiling rendering
-    this.rowDistance = new Float32Array(Math.floor(height / 2));
-    this.initializeRowDistanceTable();
-
-    // Precompute constants for floor casting
-    this.halfHeight = Math.floor(this.height / 2);
-
-    // Precompute floor rendering vectors for ALL possible angles
-    this.precomputedFloorVectors = this.initializeFloorVectorsTable();
-
-    // Preallocate reusable wall vectors array
-    this.reusableWallVectors = new Array(this.width);
-    
-    // Preallocate the main canvas buffer
-    this.mainImageData = new ImageData(this.width, this.height);
-    this.mainBuffer = this.mainImageData.data;
-    this.mainBuffer32 = new Uint32Array(this.mainBuffer.buffer);
-
-    // Textures for walls, floor, and ceiling rendering
-    this.wallTexture = null;
-    this.floorTexture = null;
-    this.ceilingTexture = null;
-    this.textureLoaded = false;
-    this.floorTextureLoaded = false;
-    this.ceilingTextureLoaded = false;
-    
-    // Texture data arrays
-    this.floorTextureData = null;
-    this.floorTextureData32 = null;
-    this.ceilingTextureData = null;
-    this.ceilingTextureData32 = null;
-    
-    this.loadTextures();
-  }
-  
-  // Initialize row distance table for floor/ceiling rendering
-  initializeRowDistanceTable() {
-    const halfHeight = Math.floor(this.height / 2);
-    const eyeHeight = GAME_CONSTANTS.EYE_HEIGHT;
-    
-    // Precompute row distances for floor rows (y from H/2 to H-1)
-    for (let y = 0; y < halfHeight; y++) {
-      const denom = 2 * (y + halfHeight) - this.height; // floor rows H/2 … H-1
-      if (denom !== 0) { // Skip division by zero at horizon
-        this.rowDistance[y] = (eyeHeight * this.height) / denom;
-      }
-    }
-  }
-
-  initializeFloorVectorsTable() {
-      const totalAngles = TrigTables.totalAngles;
-      const halfHeight = this.halfHeight;
-      const width = this.width;
-      
-      const table = new Array(totalAngles);
-      
-      for (let angleIndex = 0; angleIndex < totalAngles; angleIndex++) {
-          const cosLeft = TrigTables.cosMinusHalfFov(angleIndex);
-          const sinLeft = TrigTables.sinMinusHalfFov(angleIndex);
-          const cosRight = TrigTables.cosPlusHalfFov(angleIndex);
-          const sinRight = TrigTables.sinPlusHalfFov(angleIndex);
-          
-          const angleVectors = new Array(halfHeight);
-          
-          for (let y = 0; y < halfHeight; y++) {
-              const rowDist = this.rowDistance[y];
-              angleVectors[y] = {
-                  startX: rowDist * cosLeft,      // Relative to origin
-                  startY: rowDist * sinLeft,      // Relative to origin
-                  stepX: (rowDist * (cosRight - cosLeft)) / width,
-                  stepY: (rowDist * (sinRight - sinLeft)) / width
-              };
-          }
-          
-          table[angleIndex] = angleVectors;
-      }
-      
-      console.log(`Precomputed floor vectors for ${totalAngles} angles`);
-      return table;
-  }
-
-  // Call this after the floor texture loads
-  setupFloorRendering() {
-    if (this.floorTextureLoaded && this.floorTexture) {
-      const renderingData = setupTextureRendering(this.floorTexture);
-      this.floorTextureData = renderingData.textureData;
-      this.floorTextureData32 = renderingData.textureData32;
-    }
-  }
-
-  // Call this after the ceiling texture loads
-  setupCeilingRendering() {
-    if (this.ceilingTextureLoaded && this.ceilingTexture) {
-      const renderingData = setupTextureRendering(this.ceilingTexture);
-      this.ceilingTextureData = renderingData.textureData;
-      this.ceilingTextureData32 = renderingData.textureData32;
-    }
-  }
-  
-  // Call this after the wall texture loads
-  setupWallRendering() {
-    if (this.textureLoaded && this.wallTexture) {
-      const renderingData = setupTextureRendering(this.wallTexture);
-      this.wallTextureData = renderingData.textureData;
-      this.wallTextureData32 = renderingData.textureData32;
-    }
-  }
-  
-  // Load textures
-  loadTextures() {
-    // Load wall texture
-    this.wallTexture = loadTexture('./wall.png', (texture) => {
-      this.textureLoaded = true;
-      
-      // PRECOMPUTE WALL TEXTURE PROPERTIES
-      const props = setupTextureProperties(texture);
-      this.wallTexWidth = props.texWidth;
-      this.wallTexHeight = props.texHeight;
-      this.wallTexWidthMask = props.texWidthMask;
-      this.wallTexHeightMask = props.texHeightMask;
-      this.wallTexIsPowerOfTwo = props.texIsPowerOfTwo;
-      
-      console.log(`Wall texture loaded: ${this.wallTexWidth}x${this.wallTexHeight}, powerOfTwo: ${this.wallTexIsPowerOfTwo}`);
-      
-      // Precompute sampling functions
-      const sampling = createSamplingFunctions(
-        this.wallTexIsPowerOfTwo, 
-        this.wallTexWidthMask, 
-        this.wallTexHeightMask,
-        this.wallTexWidth,
-        this.wallTexHeight
-      );
-      this.sampleWallX = sampling.sampleX;
-      this.sampleWallY = sampling.sampleY;
-      
-      // Setup wall rendering data
-      this.setupWallRendering();
-    });
-    
-    this.wallTexture.onerror = () => {
-      console.error('Failed to load wall texture');
-      this.textureLoaded = false;
-    };
-    
-    // Load floor texture
-    this.floorTexture = loadTexture('./floor.png', (texture) => {
-      this.floorTextureLoaded = true;
-      
-      // PRECOMPUTE TEXTURE PROPERTIES (ONCE)
-      const props = setupTextureProperties(texture);
-      this.floorTexWidth = props.texWidth;
-      this.floorTexHeight = props.texHeight;
-      this.floorTexWidthMask = props.texWidthMask;
-      this.floorTexHeightMask = props.texHeightMask;
-      this.floorTexIsPowerOfTwo = props.texIsPowerOfTwo;
-      
-      console.log(`Floor texture loaded: ${this.floorTexWidth}x${this.floorTexHeight}, powerOfTwo: ${this.floorTexIsPowerOfTwo}`);
-      
-      // Precompute sampling functions
-      const sampling = createSamplingFunctions(
-        this.floorTexIsPowerOfTwo, 
-        this.floorTexWidthMask, 
-        this.floorTexHeightMask,
-        this.floorTexWidth,
-        this.floorTexHeight
-      );
-      this.sampleFloorX = sampling.sampleX;
-      this.sampleFloorY = sampling.sampleY;
-      
-      this.setupFloorRendering();
-    });
-    
-    this.floorTexture.onerror = () => {
-      console.error('Failed to load floor texture');
-      this.floorTextureLoaded = false;
-    };
-    
-    // Load ceiling texture
-    this.ceilingTexture = loadTexture('./ceiling.png', (texture) => {
-      this.ceilingTextureLoaded = true;
-      
-      // PRECOMPUTE TEXTURE PROPERTIES (ONCE)
-      const props = setupTextureProperties(texture);
-      this.ceilingTexWidth = props.texWidth;
-      this.ceilingTexHeight = props.texHeight;
-      this.ceilingTexWidthMask = props.texWidthMask;
-      this.ceilingTexHeightMask = props.texHeightMask;
-      this.ceilingTexIsPowerOfTwo = props.texIsPowerOfTwo;
-      
-      console.log(`Ceiling texture loaded: ${this.ceilingTexWidth}x${this.ceilingTexHeight}, powerOfTwo: ${this.ceilingTexIsPowerOfTwo}`);
-      
-      // Precompute sampling functions
-      const sampling = createSamplingFunctions(
-        this.ceilingTexIsPowerOfTwo, 
-        this.ceilingTexWidthMask, 
-        this.ceilingTexHeightMask,
-        this.ceilingTexWidth,
-        this.ceilingTexHeight
-      );
-      this.sampleCeilingX = sampling.sampleX;
-      this.sampleCeilingY = sampling.sampleY;
-      
-      this.setupCeilingRendering();
-    });
-    
-    this.ceilingTexture.onerror = () => {
-      console.error('Failed to load ceiling texture');
-      this.ceilingTextureLoaded = false;
-    };
+    // Create aliases for commonly used properties for convenience
+    this.width = precomputedData.width;
+    this.height = precomputedData.height;
   }
   
   // Render the scene
@@ -230,10 +25,10 @@ class Renderer {
     const renderStart = performance.now();
     let floorStart, floorEnd, wallStart, wallEnd;
 
-    this.mainBuffer32.fill(0); // Fill with transparent black
+    this.precomputedData.mainBuffer32.fill(0); // Fill with transparent black
 
-    const texWidth = this.floorTexWidth;
-    const texHeight = this.floorTexHeight;
+    const texWidth = this.textureData.floorTexWidth;
+    const texHeight = this.textureData.floorTexHeight;
 
     // Convert player coordinates from original to exploded grid for raycasting
     const explodedPlayerX = playerX * EXPLOSION_FACTOR;
@@ -285,8 +80,8 @@ class Renderer {
     // -- FLOOR AND CEILING CASTING (SIMULTANEOUS) --
     floorStart = performance.now();
 
-    if (this.floorTextureLoaded && this.ceilingTextureLoaded && 
-        this.floorTexture && this.ceilingTexture && this.mainBuffer) {
+    if (this.textureData.floorTextureLoaded && this.textureData.ceilingTextureLoaded && 
+        this.textureData.floorTexture && this.textureData.ceilingTexture && this.precomputedData.mainBuffer) {
         
         // Precompute values needed ONCE
         const originalPlayerX = floorX;
@@ -296,7 +91,7 @@ class Renderer {
         const widthRemainder = this.width % UNROLL_FACTOR;
 
         // Precompute all row vectors for this frame
-        const frameRowVectors = this.precomputedFloorVectors[actualAngleIndex];
+        const frameRowVectors = this.precomputedData.precomputedFloorVectors[actualAngleIndex];
 
         let pixelsDrawn = 0;
 
@@ -304,8 +99,8 @@ class Renderer {
         const rowsToSkip = Math.floor(this.height / 30);
 
         // Process floor rows (from middle+1 to bottom) and mirror to ceiling
-        for (let screenY = this.halfHeight + 1 + rowsToSkip; screenY < this.height; screenY++) {
-            const rowIndex = screenY - this.halfHeight - 1;
+        for (let screenY = this.precomputedData.halfHeight + 1 + rowsToSkip; screenY < this.height; screenY++) {
+            const rowIndex = screenY - this.precomputedData.halfHeight - 1;
             const rowVec = frameRowVectors[rowIndex];
 
             // Use precomputed positions
@@ -333,17 +128,17 @@ class Renderer {
                     const fx = (currentFloorX * texWidth) | 0;
                     const fy = (currentFloorY * texHeight) | 0;
                     let texX, texY;
-                    texX = this.sampleFloorX(fx);
-                    texY = this.sampleFloorY(fy);
+                    texX = this.textureData.sampleFloorX(fx);
+                    texY = this.textureData.sampleFloorY(fy);
                     const texIndex = texY * texWidth + texX;
                     
                     // Write floor pixel
                     const floorPixelIndex = (floorRowStartIndex >> 2) + screenX + i;
-                    this.mainBuffer32[floorPixelIndex] = this.floorTextureData32[texIndex];
+                    this.precomputedData.mainBuffer32[floorPixelIndex] = this.textureData.floorTextureData32[texIndex];
                     
                     // Write ceiling pixel (mirrored)
                     const ceilingPixelIndex = (ceilingRowStartIndex >> 2) + screenX + i;
-                    this.mainBuffer32[ceilingPixelIndex] = this.ceilingTextureData32[texIndex];
+                    this.precomputedData.mainBuffer32[ceilingPixelIndex] = this.textureData.ceilingTextureData32[texIndex];
                     
                     pixelsDrawn += 2; // Count both pixels
                     
@@ -357,17 +152,17 @@ class Renderer {
                 const fx = (currentFloorX * texWidth) | 0;
                 const fy = (currentFloorY * texHeight) | 0;
                 let texX, texY;
-                texX = this.sampleFloorX(fx);
-                texY = this.sampleFloorY(fy);
+                texX = this.textureData.sampleFloorX(fx);
+                texY = this.textureData.sampleFloorY(fy);
                 const texIndex = texY * texWidth + texX;
                 
                 // Write floor pixel
                 const floorPixelIndex = (floorRowStartIndex >> 2) + screenX;
-                this.mainBuffer32[floorPixelIndex] = this.floorTextureData32[texIndex];
+                this.precomputedData.mainBuffer32[floorPixelIndex] = this.textureData.floorTextureData32[texIndex];
                 
                 // Write ceiling pixel (mirrored)
                 const ceilingPixelIndex = (ceilingRowStartIndex >> 2) + screenX;
-                this.mainBuffer32[ceilingPixelIndex] = this.ceilingTextureData32[texIndex];
+                this.precomputedData.mainBuffer32[ceilingPixelIndex] = this.textureData.ceilingTextureData32[texIndex];
                 
                 pixelsDrawn += 2;
                 
@@ -378,9 +173,9 @@ class Renderer {
     } else {
         // Fallback: solid colors
         ctx.fillStyle = '#1b1b1bff'; // Ceiling
-        ctx.fillRect(0, 0, this.width, this.halfHeight);
+        ctx.fillRect(0, 0, this.width, this.precomputedData.halfHeight);
         ctx.fillStyle = '#404040ff'; // Floor
-        ctx.fillRect(0, this.halfHeight, this.width, this.halfHeight);
+        ctx.fillRect(0, this.precomputedData.halfHeight, this.width, this.precomputedData.halfHeight);
     }
 
     floorEnd = performance.now();
@@ -395,7 +190,7 @@ class Renderer {
     let wallStripesDrawn = 0;
 
     // Reuse preallocated array for performance
-    const wallVectors = this.reusableWallVectors;
+    const wallVectors = this.precomputedData.reusableWallVectors;
 
     for (let x = 0; x < this.width; x++) {
       
@@ -428,15 +223,15 @@ class Renderer {
       const sliceHeight = wallBottom - wallTop;
 
       // Define texture dimensions (should be available from class properties)
-      const wallTexWidth = this.wallTexWidth;
-      const wallTexHeight = this.wallTexHeight;
+      const wallTexWidth = this.textureData.wallTexWidth;
+      const wallTexHeight = this.textureData.wallTexHeight;
 
       // Texture coordinates
       let texX;
-      if (this.wallTexIsPowerOfTwo) {
-        texX = Math.floor(ray.wallX * this.wallTexWidth) & this.wallTexWidthMask;
+      if (this.textureData.wallTexIsPowerOfTwo) {
+        texX = Math.floor(ray.wallX * this.textureData.wallTexWidth) & this.textureData.wallTexWidthMask;
       } else {
-        texX = Math.floor(ray.wallX * this.wallTexWidth) % this.wallTexWidth;
+        texX = Math.floor(ray.wallX * this.textureData.wallTexWidth) % this.textureData.wallTexWidth;
       }
       if ((ray.side === 0 && rayDirX > 0) || (ray.side === 1 && rayDirY < 0)) {
         texX = wallTexWidth - texX - 1;
@@ -465,25 +260,25 @@ class Renderer {
 
       const { wallTop, wallBottom, sliceHeight, texX, texStepY, side, isThinWall } = vector;
 
-      if (this.textureLoaded && this.wallTexture && this.wallTextureData32) {
+      if (this.textureData.textureLoaded && this.textureData.wallTexture && this.textureData.wallTextureData32) {
         let texPosY = 0;
         
         for (let screenY = wallTop; screenY < wallBottom; screenY++) {
-          const texY = Math.floor(texPosY) % this.wallTexHeight; // KEEP ORIGINAL Y LOGIC
+          const texY = Math.floor(texPosY) % this.textureData.wallTexHeight; // KEEP ORIGINAL Y LOGIC
           
           // Only optimize X coordinate (this is the one that uses wallX)
           let finalTexX;
-          finalTexX = this.sampleWallX(texX);
+          finalTexX = this.textureData.sampleWallX(texX);
           
-          const texIndex = texY * this.wallTexWidth + finalTexX;
-          let color = this.wallTextureData32[texIndex];
+          const texIndex = texY * this.textureData.wallTexWidth + finalTexX;
+          let color = this.textureData.wallTextureData32[texIndex];
           
           if (side === 1) {
             color = ((color & 0xfefefe) >> 1) | (color & 0xff000000);
           }
           
           const pixelIndex = screenY * this.width + x;
-          this.mainBuffer32[pixelIndex] = color;
+          this.precomputedData.mainBuffer32[pixelIndex] = color;
           
           texPosY += texStepY;
         }
@@ -496,7 +291,7 @@ class Renderer {
         
         for (let screenY = wallTop; screenY < wallBottom; screenY++) {
           const pixelIndex = screenY * this.width + x;
-          this.mainBuffer32[pixelIndex] = wallColor;
+          this.precomputedData.mainBuffer32[pixelIndex] = wallColor;
         }
       }
       
@@ -506,19 +301,24 @@ class Renderer {
     wallEnd = performance.now();
 
     // -- FINAL RENDER TO CANVAS --
-    ctx.putImageData(this.mainImageData, 0, 0);
+    ctx.putImageData(this.precomputedData.mainImageData, 0, 0);
 
     // -- RENDER PERFORMANCE LOGGING --
     const renderEnd = performance.now();
-    if (true) {
+    if (false) {
       console.log(`=== RENDER PERFORMANCE ===`);
-      console.log(`Floor: ${(floorEnd - floorStart).toFixed(2)}ms (${this.width * (this.height - this.halfHeight - 1)} pixels)`);
+      console.log(`Floor: ${(floorEnd - floorStart).toFixed(2)}ms (${this.width * (this.height - this.precomputedData.halfHeight - 1)} pixels)`);
       console.log(`Walls: ${(wallEnd - wallStart).toFixed(2)}ms (${wallStripesDrawn} vertical strips)`);
       console.log(`Total: ${(renderEnd - renderStart).toFixed(2)}ms`);
       console.log(`FPS: ${(1000 / (renderEnd - renderStart)).toFixed(1)}`);
       console.log(`===========================`);
     }
     
+  }
+  
+  // Update renderer with new texture data
+  updateTextureData(textureData) {
+    this.textureData = textureData;
   }
 }
 
