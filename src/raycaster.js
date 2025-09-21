@@ -165,7 +165,7 @@ class Raycaster {
       return { distance: distCorrected, side: side, wallX: wallX, isThinWall: isThinWall };
   }
   
-  // Check if coordinates are within map bounds
+    // Check if coordinates are within map bounds
   static isInBounds(x, y) {
     return x >= 0 && x < grid.length && y >= 0 && y < grid[0].length;
   }

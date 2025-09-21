@@ -1,40 +1,6 @@
 // Utility functions
 import { GAME_CONSTANTS } from './constants.js';
 
-// Utility function to load a texture with common setup
-export function loadTexture(src, onLoadCallback) {
-  const texture = new Image();
-  texture.onload = () => {
-    onLoadCallback(texture);
-  };
-  
-  texture.onerror = () => {
-    console.error(`Failed to load texture: ${src}`);
-  };
-  
-  texture.src = src;
-  return texture;
-}
-
-// Utility function to setup texture properties
-export function setupTextureProperties(texture) {
-  const texWidth = texture.width;
-  const texHeight = texture.height;
-  
-  const texWidthMask = texWidth - 1;
-  const texHeightMask = texHeight - 1;
-  
-  const texIsPowerOfTwo = (texWidth & texWidthMask) === 0 && (texHeight & texHeightMask) === 0;
-  
-  return {
-    texWidth,
-    texHeight,
-    texWidthMask,
-    texHeightMask,
-    texIsPowerOfTwo
-  };
-}
-
 // Utility functions for animation progress calculations
 export function isAnimationComplete(animationProgress, moveDuration) {
   return animationProgress >= moveDuration;
@@ -42,14 +8,6 @@ export function isAnimationComplete(animationProgress, moveDuration) {
 
 export function getAnimationProgressFactor(animationProgress, moveDuration) {
   return Math.min(animationProgress / moveDuration, 1);
-}
-
-export function getMoveProgress(animationProgress, moveFrames, moveDuration) {
-  return animationProgress * moveFrames / moveDuration;
-}
-
-export function getCurrentFrame(animationProgress, moveFrames, moveDuration) {
-  return Math.floor(animationProgress * moveFrames / moveDuration);
 }
 
 // Utility function for coordinate conversion
