@@ -36,7 +36,7 @@ class Renderer {
     floorEnd = performance.now();
 
     // -- PRECOMPUTE RAY DIRECTIONS FIRST --
-    const rayDirs = Raycaster.precomputeRayDirections(actualAngleIndex);
+    const rayDirs = Raycaster.precomputeRayDirections(actualAngleIndex, this.precomputedData.relativeCosTable, this.precomputedData.relativeSinTable);
     const playerDirX = TrigTables.cos(actualAngleIndex);
     const playerDirY = TrigTables.sin(actualAngleIndex);
 
@@ -48,17 +48,6 @@ class Renderer {
 
     // -- FINAL RENDER TO CANVAS --
     ctx.putImageData(this.precomputedData.mainImageData, 0, 0);
-
-    // -- RENDER PERFORMANCE LOGGING --
-    const renderEnd = performance.now();
-    if (false) {
-      console.log(`=== RENDER PERFORMANCE ===`);
-      console.log(`Floor: ${(floorEnd - floorStart).toFixed(2)}ms (${this.width * (this.height - this.precomputedData.halfHeight - 1)} pixels)`);
-      console.log(`Walls: ${(wallEnd - wallStart).toFixed(2)}ms (${wallVectors.filter(v => v && v.valid).length} vertical strips)`);
-      console.log(`Total: ${(renderEnd - renderStart).toFixed(2)}ms`);
-      console.log(`FPS: ${(1000 / (renderEnd - renderStart)).toFixed(1)}`);
-      console.log(`===========================`);
-    }
   }
   
   renderFloorAndCeiling(floorX, floorY, playerAngleIndex) {
@@ -77,7 +66,7 @@ class Renderer {
       const originalPlayerY = floorY;
 
       // Precompute ray directions for cosine correction
-      const rayDirs = Raycaster.precomputeRayDirections(playerAngleIndex);
+      const rayDirs = Raycaster.precomputeRayDirections(playerAngleIndex, this.precomputedData.relativeCosTable, this.precomputedData.relativeSinTable);
 
       // Process floor rows (from middle+1 to bottom) and mirror to ceiling
       for (let screenY = this.precomputedData.halfHeight + 1; screenY < this.height; screenY++) {
@@ -185,12 +174,13 @@ class Renderer {
       const wallTexHeight = this.textureData.wallTexHeight;
 
       // Texture coordinates
-      let texX;
-      if (this.textureData.wallTexIsPowerOfTwo) {
-        texX = Math.floor(ray.wallX * this.textureData.wallTexWidth) & this.textureData.wallTexWidthMask;
-      } else {
-        texX = Math.floor(ray.wallX * this.textureData.wallTexWidth) % this.textureData.wallTexWidth;
-      }
+      let texX = this.textureData.calculateTextureX(
+        ray.wallX, 
+        this.textureData.wallTexWidth, 
+        this.textureData.wallTexWidthMask, 
+        this.textureData.wallTexIsPowerOfTwo
+      );
+      
       if ((ray.side === 0 && rayDirX > 0) || (ray.side === 1 && rayDirY < 0)) {
         texX = wallTexWidth - texX - 1;
       }
@@ -216,8 +206,6 @@ class Renderer {
   
   // Render walls using precomputed data
   renderWalls(wallVectors) {
-    let wallStripesDrawn = 0;
-    
     for (let x = 0; x < this.width; x++) {
       const vector = wallVectors[x];
       if (!vector || !vector.valid) continue;
@@ -258,11 +246,7 @@ class Renderer {
           this.precomputedData.mainBuffer32[pixelIndex] = wallColor;
         }
       }
-      
-      wallStripesDrawn++;
     }
-    
-    return wallStripesDrawn;
   }
   
   // Update renderer with new texture data

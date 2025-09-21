@@ -64,7 +64,7 @@ export default function App() {
       game.render(ctx);
       
       // Render minimap
-      game.renderMinimap(minimapCtx, 0, 0, minimapCanvas.width, minimapCanvas.height);
+      game.renderMinimap(minimapCtx);
       
       // Continue animation loop
       animationRef.current = requestAnimationFrame(gameLoop);

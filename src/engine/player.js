@@ -1,5 +1,6 @@
 import { originalGrid, originalHorizontalWalls, originalVerticalWalls } from './map.js';
 import { GAME_CONSTANTS } from '../constants.js';
+import { TrigTables } from '../trigTables.js';
 import { directionToAngle } from '../utils.js';
 
 // Direction constants

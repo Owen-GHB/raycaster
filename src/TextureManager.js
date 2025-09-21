@@ -1,7 +1,5 @@
 // TextureManager.js - Handles all texture loading and setup
 
-import { loadTexture, setupTextureProperties, createSamplingFunctions, setupTextureRendering } from './utils.js';
-
 class TextureManager {
   constructor(onTextureLoad) {
     // Texture storage
@@ -56,59 +54,122 @@ class TextureManager {
     this.onTextureLoad = onTextureLoad || (() => {});
   }
   
+  // Utility function to load a texture with common setup
+  loadTexture(src, onLoadCallback) {
+    const texture = new Image();
+    texture.onload = () => {
+      onLoadCallback(texture);
+    };
+    
+    texture.onerror = () => {
+      this.loadingStates.wall = false;
+    };
+    
+    texture.src = src;
+    return texture;
+  }
+
+  // Utility function to setup texture properties
+  setupTextureProperties(texture) {
+    const texWidth = texture.width;
+    const texHeight = texture.height;
+    
+    const texWidthMask = texWidth - 1;
+    const texHeightMask = texHeight - 1;
+    
+    const texIsPowerOfTwo = (texWidth & texWidthMask) === 0 && (texHeight & texHeightMask) === 0;
+    
+    return {
+      texWidth,
+      texHeight,
+      texWidthMask,
+      texHeightMask,
+      texIsPowerOfTwo
+    };
+  }
+
+  // Utility function to create sampling functions
+  createSamplingFunctions(isPowerOfTwo, widthMask, heightMask, width, height) {
+    const sampleX = isPowerOfTwo ?
+        (x) => x & widthMask :
+        (x) => x % width;
+    
+    const sampleY = isPowerOfTwo ?
+        (y) => y & heightMask :
+        (y) => y % height;
+    
+    return { sampleX, sampleY };
+  }
+
+  // Utility function to calculate texture X coordinate
+  calculateTextureX(wallX, texWidth, texWidthMask, texIsPowerOfTwo) {
+    if (texIsPowerOfTwo) {
+      return Math.floor(wallX * texWidth) & texWidthMask;
+    } else {
+      return Math.floor(wallX * texWidth) % texWidth;
+    }
+  }
+
+  // Utility function to setup texture rendering data
+  setupTextureRendering(texture) {
+    const texCanvas = document.createElement('canvas');
+    texCanvas.width = texture.width;
+    texCanvas.height = texture.height;
+    const texCtx = texCanvas.getContext('2d');
+    texCtx.drawImage(texture, 0, 0);
+    const imageData = texCtx.getImageData(0, 0, texCanvas.width, texCanvas.height);
+    const textureData = imageData.data;
+    const textureData32 = new Uint32Array(textureData.buffer);
+    
+    return {
+      textureData,
+      textureData32
+    };
+  }
+  
   // Load all textures
   loadTextures() {
-    console.log("Starting texture loading");
     
     // Load wall texture
-    this.textures.wall = loadTexture('/wall.png', (texture) => {
-      console.log("Wall texture loaded:", texture.width, "x", texture.height);
+    this.textures.wall = this.loadTexture('/wall.png', (texture) => {
       this.loaded.wall = true;
       this.setupTexture('wall', texture);
     });
     
     this.textures.wall.onerror = () => {
-      console.error('Failed to load wall texture');
       this.loadingStates.wall = false;
     };
     
     // Load floor texture
-    this.textures.floor = loadTexture('/floor.png', (texture) => {
-      console.log("Floor texture loaded:", texture.width, "x", texture.height);
+    this.textures.floor = this.loadTexture('/floor.png', (texture) => {
       this.loaded.floor = true;
       this.setupTexture('floor', texture);
     });
     
     this.textures.floor.onerror = () => {
-      console.error('Failed to load floor texture');
       this.loadingStates.floor = false;
     };
     
     // Load ceiling texture
-    this.textures.ceiling = loadTexture('/ceiling.png', (texture) => {
-      console.log("Ceiling texture loaded:", texture.width, "x", texture.height);
+    this.textures.ceiling = this.loadTexture('/ceiling.png', (texture) => {
       this.loaded.ceiling = true;
       this.setupTexture('ceiling', texture);
     });
     
     this.textures.ceiling.onerror = () => {
-      console.error('Failed to load ceiling texture');
       this.loadingStates.ceiling = false;
     };
   }
   
   // Setup texture properties and data
   setupTexture(type, texture) {
-    console.log(`Setting up ${type} texture`);
     
     // Setup texture properties
-    const props = setupTextureProperties(texture);
+    const props = this.setupTextureProperties(texture);
     this.properties[type] = props;
     
-    console.log(`${type} texture properties:`, props);
-    
     // Create sampling functions
-    const sampling = createSamplingFunctions(
+    const sampling = this.createSamplingFunctions(
       props.texIsPowerOfTwo,
       props.texWidthMask,
       props.texHeightMask,
@@ -118,11 +179,9 @@ class TextureManager {
     this.samplingFunctions[type] = sampling;
     
     // Setup rendering data
-    const renderingData = setupTextureRendering(texture);
+    const renderingData = this.setupTextureRendering(texture);
     this.textureData[type] = renderingData.textureData;
     this.textureData32[type] = renderingData.textureData32;
-    
-    console.log(`${type} texture setup complete`);
     
     // Call the callback if all textures are loaded
     if (this.areTexturesLoaded()) {
@@ -176,7 +235,10 @@ class TextureManager {
       sampleFloorX: this.samplingFunctions.floor.sampleX || null,
       sampleFloorY: this.samplingFunctions.floor.sampleY || null,
       sampleCeilingX: this.samplingFunctions.ceiling.sampleX || null,
-      sampleCeilingY: this.samplingFunctions.ceiling.sampleY || null
+      sampleCeilingY: this.samplingFunctions.ceiling.sampleY || null,
+      
+      // Texture utility functions
+      calculateTextureX: this.calculateTextureX.bind(this)
     };
   }
   

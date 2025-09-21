@@ -9,10 +9,6 @@ export class TrigTables {
   // Main tables - 6 arrays as requested
   static sinTable = null;
   static cosTable = null;
-  static sinMinusHalfFovTable = null;
-  static cosMinusHalfFovTable = null;
-  static sinPlusHalfFovTable = null;
-  static cosPlusHalfFovTable = null;
   
   // Conversion tables
   static angleIndexToRadiansTable = null;
@@ -22,14 +18,12 @@ export class TrigTables {
   
   // Constants
   static totalAngles = 0;
-  static halfFovIndex = 0;
 
     // Initialize trigonometric tables with constants from game settings
     static initialize() {
     if (this.#initialized) return;
     
     this.totalAngles = 4 * GAME_CONSTANTS.MOVE_FRAMES;
-    this.halfFovIndex = Math.floor((GAME_CONSTANTS.FOV / (2 * Math.PI)) * this.totalAngles);
     
     // Build the 6 main trigonometric tables
     this.buildMainTrigTables();
@@ -40,23 +34,14 @@ export class TrigTables {
     // Build direction mapping tables
     this.buildDirectionTables();
     
-    // BUILD RELATIVE ANGLE TABLES using constants
-    this.initializeRelativeAngles(GAME_CONSTANTS.CANVAS_WIDTH);
-    
     this.#initialized = true;
-    console.log(`TrigTables initialized with ${this.totalAngles} angles for ${GAME_CONSTANTS.CANVAS_WIDTH} screen width`);
     }
 
   static buildMainTrigTables() {
     const angleStep = (2 * Math.PI) / this.totalAngles;
-    const halfFov = GAME_CONSTANTS.FOV / 2;
     
     this.sinTable = new Float64Array(this.totalAngles);
     this.cosTable = new Float64Array(this.totalAngles);
-    this.sinMinusHalfFovTable = new Float64Array(this.totalAngles);
-    this.cosMinusHalfFovTable = new Float64Array(this.totalAngles);
-    this.sinPlusHalfFovTable = new Float64Array(this.totalAngles);
-    this.cosPlusHalfFovTable = new Float64Array(this.totalAngles);
     
     for (let i = 0; i < this.totalAngles; i++) {
       const angle = i * angleStep;
@@ -64,31 +49,8 @@ export class TrigTables {
       // Basic trig functions
       this.sinTable[i] = Math.sin(angle);
       this.cosTable[i] = Math.cos(angle);
-      
-      // Angle ± half FOV
-      this.sinMinusHalfFovTable[i] = Math.sin(angle - halfFov);
-      this.cosMinusHalfFovTable[i] = Math.cos(angle - halfFov);
-      this.sinPlusHalfFovTable[i] = Math.sin(angle + halfFov);
-      this.cosPlusHalfFovTable[i] = Math.cos(angle + halfFov);
     }
   }
-
-    static initializeRelativeAngles(width) {
-        if (this.relativeCosTable && this.relativeCosTable.length === width) return;
-        
-        this.relativeCosTable = new Float64Array(width);
-        this.relativeSinTable = new Float64Array(width);
-        
-        const halfFOV = GAME_CONSTANTS.FOV / 2;
-        
-        for (let x = 0; x < width; x++) {
-            const relativeAngle = (x / width) * GAME_CONSTANTS.FOV - halfFOV;
-            this.relativeCosTable[x] = Math.cos(relativeAngle);
-            this.relativeSinTable[x] = Math.sin(relativeAngle);
-        }
-        
-        console.log(`Precomputed relative angles for ${width} columns`);
-    }
 
   static buildConversionTables() {
     const angleStep = (2 * Math.PI) / this.totalAngles;
@@ -163,22 +125,6 @@ export class TrigTables {
 
   static cos(angleIndex) {
     return this.cosTable[angleIndex % this.totalAngles];
-  }
-
-  static sinMinusHalfFov(angleIndex) {
-    return this.sinMinusHalfFovTable[angleIndex % this.totalAngles];
-  }
-
-  static cosMinusHalfFov(angleIndex) {
-    return this.cosMinusHalfFovTable[angleIndex % this.totalAngles];
-  }
-
-  static sinPlusHalfFov(angleIndex) {
-    return this.sinPlusHalfFovTable[angleIndex % this.totalAngles];
-  }
-
-  static cosPlusHalfFov(angleIndex) {
-    return this.cosPlusHalfFovTable[angleIndex % this.totalAngles];
   }
 
   static angleIndexToRadians(angleIndex) {

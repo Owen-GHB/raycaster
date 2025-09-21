@@ -14,17 +14,11 @@ const horizontalWalls = explodeHorizontalWalls(originalHorizontalWalls);
 const verticalWalls = explodeVerticalWalls(originalVerticalWalls);
 
 class Raycaster {
-  // Static trigonometric lookup tables for relative angles
-  // These store the cosine and sine of (x/width * FOV - FOV/2) for each column
-  static relativeCosTable = null;
-  static relativeSinTable = null;
-  static width = 0;
-
   // Cache for last player angle and ray directions to avoid redundant calculations
   static lastPlayerAngle = null;
   static cachedRayDirs = null;
 
-  static precomputeRayDirections(playerAngleIndex) { // Remove width parameter
+  static precomputeRayDirections(playerAngleIndex, relativeCosTable, relativeSinTable) { // Add relative angle tables as parameters
     const playerCos = TrigTables.cos(playerAngleIndex);
     const playerSin = TrigTables.sin(playerAngleIndex);
     const width = GAME_CONSTANTS.CANVAS_WIDTH; // Use constants
@@ -38,8 +32,8 @@ class Raycaster {
     this.cachedRayDirs = new Array(width);
     
     for (let x = 0; x < width; x++) {
-      const relativeCos = TrigTables.relativeCosTable[x];
-      const relativeSin = TrigTables.relativeSinTable[x];
+      const relativeCos = relativeCosTable[x];
+      const relativeSin = relativeSinTable[x];
       
       const rayDirX = playerCos * relativeCos - playerSin * relativeSin;
       const rayDirY = playerSin * relativeCos + playerCos * relativeSin;
@@ -56,12 +50,6 @@ class Raycaster {
     }
     
     return this.cachedRayDirs;
-  }
-
-  // Call this when screen size changes or on level load
-  static invalidateCache() {
-    Raycaster.lastPlayerAngle = null;
-    Raycaster.cachedRayDirs = null;
   }
 
   // Cast a ray and return distance to wall

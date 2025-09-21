@@ -7,14 +7,12 @@ import TextureManager from './TextureManager.js';
 import Minimap from './Minimap.js';
 import { GAME_CONSTANTS } from './constants.js';
 import { 
-  directionToAngle, 
-  angleToDirection,
   isAnimationComplete,
   getAnimationProgressFactor,
-  getMoveProgress,
-  getCurrentFrame,
+  getPlayerCenterCoordinate,
   interpolateAngle,
-  getPlayerCenterCoordinate
+  directionToAngle,
+  angleToDirection
 } from './utils.js';
 import { TrigTables } from './trigTables.js';
 
@@ -34,7 +32,6 @@ class GameUIController {
     
     // Initialize texture manager with callback to update renderer
     this.textureManager = new TextureManager(() => {
-      console.log("All textures loaded, updating renderer");
       this.renderer.updateTextureData(this.textureManager.getTextureData());
     });
     
@@ -49,12 +46,6 @@ class GameUIController {
     
     // Initialize minimap
     this.minimap = new Minimap(140, 140);
-    
-    // Field of view
-    this.FOV = GAME_CONSTANTS.FOV;
-    
-    // Raycasting settings
-    this.precision = GAME_CONSTANTS.PRECISION;
     
     // Command queue for sequential processing
     this.commandQueue = [];
@@ -171,7 +162,7 @@ class GameUIController {
         // For rotation, we need start and end directions
         // Also compute the final angle to avoid double interpolation
         const startAngle = directionToAngle(response.stateUpdate.player.direction);
-        const endAngle = directionToAngle(anim.targetDirection);
+      const endAngle = directionToAngle(anim.targetDirection);
         
         this.currentAnimation = {
           type: 'rotate',

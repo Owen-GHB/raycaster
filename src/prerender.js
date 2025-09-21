@@ -14,8 +14,10 @@ class PreRender {
     this.rowDistance = new Float32Array(this.halfHeight);
     this.initializeRowDistanceTable();
     
-    // Precompute floor rendering vectors for ALL possible angles
-    this.precomputedFloorVectors = this.initializeFloorVectorsTable();
+    // Precompute relative angles for raycasting
+    this.relativeCosTable = new Float64Array(this.width);
+    this.relativeSinTable = new Float64Array(this.width);
+    this.initializeRelativeAngles();
     
     // Preallocate reusable wall vectors array
     this.reusableWallVectors = new Array(this.width);
@@ -40,6 +42,17 @@ class PreRender {
     }
   }
 
+  // Initialize relative angles for raycasting
+  initializeRelativeAngles() {
+    const halfFOV = GAME_CONSTANTS.FOV / 2;
+    
+    for (let x = 0; x < this.width; x++) {
+      const relativeAngle = (x / this.width) * GAME_CONSTANTS.FOV - halfFOV;
+      this.relativeCosTable[x] = Math.cos(relativeAngle);
+      this.relativeSinTable[x] = Math.sin(relativeAngle);
+    }
+  }
+
   // Get precomputed data for the renderer
   getPrecomputedData() {
     return {
@@ -47,6 +60,8 @@ class PreRender {
       height: this.height,
       halfHeight: this.halfHeight,
       rowDistance: this.rowDistance,
+      relativeCosTable: this.relativeCosTable,
+      relativeSinTable: this.relativeSinTable,
       reusableWallVectors: this.reusableWallVectors,
       mainImageData: this.mainImageData,
       mainBuffer: this.mainBuffer,
