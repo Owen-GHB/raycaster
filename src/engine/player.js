@@ -1,7 +1,5 @@
 import { originalGrid, originalHorizontalWalls, originalVerticalWalls } from './map.js';
 import { GAME_CONSTANTS } from '../constants.js';
-import { TrigTables } from '../trigTables.js';
-import { directionToAngle } from '../utils.js';
 
 // Direction constants
 export const DIRECTIONS = {
@@ -10,6 +8,17 @@ export const DIRECTIONS = {
   SOUTH: 2,
   WEST: 3
 };
+
+// Helper function to get grid delta for a given direction
+function getGridDeltaForDirection(direction) {
+  switch (direction) {
+    case DIRECTIONS.NORTH: return [0, -1]; // Up
+    case DIRECTIONS.EAST: return [1, 0];   // Right
+    case DIRECTIONS.SOUTH: return [0, 1];  // Down
+    case DIRECTIONS.WEST: return [-1, 0];  // Left
+    default: return [0, 0];
+  }
+}
 
 class Player {
   constructor() {
@@ -93,9 +102,7 @@ class Player {
   
   // Execute move forward
   moveForward() {
-    const angle = directionToAngle(this.direction);
-    const dx = Math.round(Math.cos(angle));
-    const dy = Math.round(Math.sin(angle));
+    const [dx, dy] = getGridDeltaForDirection(this.direction);
     const newX = this.x + dx;
     const newY = this.y + dy;
     
@@ -110,9 +117,9 @@ class Player {
   
   // Execute move backward
   moveBackward() {
-    const angle = directionToAngle(this.direction);
-    const dx = -Math.round(Math.cos(angle));
-    const dy = -Math.round(Math.sin(angle));
+    // Move in the opposite direction
+    const oppositeDirection = (this.direction + 2) % 4;
+    const [dx, dy] = getGridDeltaForDirection(oppositeDirection);
     const newX = this.x + dx;
     const newY = this.y + dy;
     
@@ -141,9 +148,7 @@ class Player {
   moveLeft() {
     // Strafe left is 90 degrees counter-clockwise from current direction
     const strafeDirection = (this.direction + 3) % 4;
-    const angle = directionToAngle(strafeDirection);
-    const dx = Math.round(Math.cos(angle));
-    const dy = Math.round(Math.sin(angle));
+    const [dx, dy] = getGridDeltaForDirection(strafeDirection);
     const newX = this.x + dx;
     const newY = this.y + dy;
     
@@ -160,9 +165,7 @@ class Player {
   moveRight() {
     // Strafe right is 90 degrees clockwise from current direction
     const strafeDirection = (this.direction + 1) % 4;
-    const angle = directionToAngle(strafeDirection);
-    const dx = Math.round(Math.cos(angle));
-    const dy = Math.round(Math.sin(angle));
+    const [dx, dy] = getGridDeltaForDirection(strafeDirection);
     const newX = this.x + dx;
     const newY = this.y + dy;
     
@@ -183,6 +186,6 @@ class Player {
     return true;
   }
   
-  }
+}
 
 export default Player;

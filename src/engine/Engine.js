@@ -1,26 +1,17 @@
 // Engine class that encapsulates all game logic
 import Player from './player.js';
-import { originalGrid, originalHorizontalWalls, originalVerticalWalls } from './map.js';
-import { GAME_CONSTANTS } from '../constants.js';
 
 export class Engine {
   constructor() {
     // Initialize player
     this.player = new Player();
-    
-    // Store map data for collision detection
-    this.map = {
-      grid: originalGrid,
-      horizontalWalls: originalHorizontalWalls,
-      verticalWalls: originalVerticalWalls
-    };
   }
   
   // Process a command and return state information
   processCommand(command) {
     // Validate command format
     if (!command || !command.command) {
-      return { error: 'Invalid command format' };
+      return { error: 'Invalid command format' }
     }
     
     // Process command based on type
@@ -30,7 +21,7 @@ export class Engine {
       case 'turn':
         return this.processTurnCommand(command.args);
       default:
-        return { error: `Unknown command: ${command.command}` };
+        return { error: `Unknown command: ${command.command}` }
     }
   }
   
@@ -57,11 +48,8 @@ export class Engine {
         success = this.player.moveRight();
         break;
       default:
-        return { error: `Invalid move direction: ${direction}` };
+        return { error: `Invalid move direction: ${direction}` }
     }
-    
-    // Check if position actually changed
-    const positionChanged = (this.player.x !== oldX) || (this.player.y !== oldY);
     
     // Return state information
     return {
@@ -76,7 +64,7 @@ export class Engine {
         [{ type: 'move', direction: direction, targetX: this.player.x, targetY: this.player.y }] : 
         [],
       validMove: success
-    };
+    }
   }
   
   // Process turn command
@@ -97,11 +85,8 @@ export class Engine {
         success = this.player.turnAround();
         break;
       default:
-        return { error: `Invalid turn direction: ${direction}` };
+        return { error: `Invalid turn direction: ${direction}` }
     }
-    
-    // Check if direction actually changed
-    const directionChanged = this.player.direction !== oldDirection;
     
     // Return state information
     return {
@@ -116,7 +101,7 @@ export class Engine {
         [{ type: 'turn', direction: direction, targetDirection: this.player.direction }] : 
         [],
       validMove: success
-    };
+    }
   }
   
   // Get current player position (for initial UI setup)
@@ -125,6 +110,6 @@ export class Engine {
       x: this.player.x,
       y: this.player.y,
       direction: this.player.direction
-    };
+    }
   }
 }
