@@ -303,8 +303,8 @@ class GameUIController {
       // Calculate progress factor (0 to 1)
       const progress = getAnimationProgressFactor(this.animationProgress, GAME_CONSTANTS.MOVE_DURATION);
       
-      // For floor casting: use half-speed progress to create sticky-feet illusion
-      const floorProgress = progress * GAME_CONSTANTS.FLOOR_MOVE_SPEED;
+      // For floor casting: use progress scaled by eye height for parallax effect
+      const floorProgress = progress * GAME_CONSTANTS.EYE_HEIGHT;
       floorX = getPlayerCenterCoordinate(this.currentPlayerState.x) + this.currentAnimation.dx * floorProgress;
       floorY = getPlayerCenterCoordinate(this.currentPlayerState.y) + this.currentAnimation.dy * floorProgress;
       

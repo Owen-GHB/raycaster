@@ -1,7 +1,6 @@
 // Pre-rendering module - handles precomputations for rendering
 
 import { GAME_CONSTANTS } from "./constants.js";
-import { TrigTables } from "./trigTables.js";
 
 class PreRender {
   constructor(width, height) {
@@ -40,37 +39,6 @@ class PreRender {
       }
     }
   }
-  
-  initializeFloorVectorsTable() {
-    const totalAngles = TrigTables.totalAngles;
-    const halfHeight = this.halfHeight;
-    const width = this.width;
-
-    const table = new Array(totalAngles);
-
-    for (let angleIndex = 0; angleIndex < totalAngles; angleIndex++) {
-      const cosLeft = TrigTables.cosMinusHalfFov(angleIndex);
-      const sinLeft = TrigTables.sinMinusHalfFov(angleIndex);
-      const cosRight = TrigTables.cosPlusHalfFov(angleIndex);
-      const sinRight = TrigTables.sinPlusHalfFov(angleIndex);
-
-      const angleVectors = new Array(halfHeight);
-
-      for (let y = 0; y < halfHeight; y++) {
-        const rowDist = this.rowDistance[y];
-        angleVectors[y] = {
-          startX: rowDist * cosLeft, // Relative to origin
-          startY: rowDist * sinLeft, // Relative to origin
-          stepX: (rowDist * (cosRight - cosLeft)) / width,
-          stepY: (rowDist * (sinRight - sinLeft)) / width,
-        };
-      }
-
-      table[angleIndex] = angleVectors;
-    }
-
-    return table;
-  }
 
   // Get precomputed data for the renderer
   getPrecomputedData() {
@@ -79,7 +47,6 @@ class PreRender {
       height: this.height,
       halfHeight: this.halfHeight,
       rowDistance: this.rowDistance,
-      precomputedFloorVectors: this.precomputedFloorVectors,
       reusableWallVectors: this.reusableWallVectors,
       mainImageData: this.mainImageData,
       mainBuffer: this.mainBuffer,

@@ -27,113 +27,12 @@ class Renderer {
 
     this.precomputedData.mainBuffer32.fill(0); // Fill with transparent black
 
-    const texWidth = this.textureData.floorTexWidth;
-    const texHeight = this.textureData.floorTexHeight;
-
     // Player angle index is already provided by caller
     const actualAngleIndex = playerAngleIndex;
 
     // -- FLOOR AND CEILING CASTING (SIMULTANEOUS) --
     floorStart = performance.now();
-
-    if (this.textureData.floorTextureLoaded && this.textureData.ceilingTextureLoaded && 
-        this.textureData.floorTexture && this.textureData.ceilingTexture && this.precomputedData.mainBuffer) {
-        
-        // Precompute values needed ONCE
-        const originalPlayerX = floorX;
-        const originalPlayerY = floorY;
-
-        const UNROLL_FACTOR = 8;
-        const widthRemainder = this.width % UNROLL_FACTOR;
-
-        // Precompute all row vectors for this frame
-        const frameRowVectors = this.precomputedData.precomputedFloorVectors[actualAngleIndex];
-
-        let pixelsDrawn = 0;
-
-        // Skip rows near the horizon for performance
-        const rowsToSkip = Math.floor(this.height / 30);
-
-        // Process floor rows (from middle+1 to bottom) and mirror to ceiling
-        for (let screenY = this.precomputedData.halfHeight + 1 + rowsToSkip; screenY < this.height; screenY++) {
-            const rowIndex = screenY - this.precomputedData.halfHeight - 1;
-            const rowVec = frameRowVectors[rowIndex];
-
-            // Use precomputed positions
-            const floorXLeft = originalPlayerX + rowVec.startX;
-            const floorYLeft = originalPlayerY + rowVec.startY;
-            const floorStepX = rowVec.stepX;
-            const floorStepY = rowVec.stepY;
-
-            // Calculate corresponding ceiling row (mirror around horizon)
-            const ceilingScreenY = this.height - screenY - 1;
-
-            // Start at the left edge for both floor and ceiling
-            let currentFloorX = floorXLeft;
-            let currentFloorY = floorYLeft;
-
-            // Calculate buffer indices for both floor and ceiling rows
-            const floorRowStartIndex = screenY * this.width * 4;
-            const ceilingRowStartIndex = ceilingScreenY * this.width * 4;
-
-            // Main unrolled loop - process UNROLL_FACTOR pixels at a time
-            for (let screenX = 0; screenX < this.width - widthRemainder; screenX += UNROLL_FACTOR) {
-                // Process UNROLL_FACTOR pixels sequentially
-                for (let i = 0; i < UNROLL_FACTOR; i++) {
-                    // Calculate texture coordinates
-                    const fx = (currentFloorX * texWidth) | 0;
-                    const fy = (currentFloorY * texHeight) | 0;
-                    let texX, texY;
-                    texX = this.textureData.sampleFloorX(fx);
-                    texY = this.textureData.sampleFloorY(fy);
-                    const texIndex = texY * texWidth + texX;
-                    
-                    // Write floor pixel
-                    const floorPixelIndex = (floorRowStartIndex >> 2) + screenX + i;
-                    this.precomputedData.mainBuffer32[floorPixelIndex] = this.textureData.floorTextureData32[texIndex];
-                    
-                    // Write ceiling pixel (mirrored)
-                    const ceilingPixelIndex = (ceilingRowStartIndex >> 2) + screenX + i;
-                    this.precomputedData.mainBuffer32[ceilingPixelIndex] = this.textureData.ceilingTextureData32[texIndex];
-                    
-                    pixelsDrawn += 2; // Count both pixels
-                    
-                    currentFloorX += floorStepX;
-                    currentFloorY += floorStepY;
-                }
-            }
-
-            // Process remaining pixels
-            for (let screenX = this.width - widthRemainder; screenX < this.width; screenX++) {
-                const fx = (currentFloorX * texWidth) | 0;
-                const fy = (currentFloorY * texHeight) | 0;
-                let texX, texY;
-                texX = this.textureData.sampleFloorX(fx);
-                texY = this.textureData.sampleFloorY(fy);
-                const texIndex = texY * texWidth + texX;
-                
-                // Write floor pixel
-                const floorPixelIndex = (floorRowStartIndex >> 2) + screenX;
-                this.precomputedData.mainBuffer32[floorPixelIndex] = this.textureData.floorTextureData32[texIndex];
-                
-                // Write ceiling pixel (mirrored)
-                const ceilingPixelIndex = (ceilingRowStartIndex >> 2) + screenX;
-                this.precomputedData.mainBuffer32[ceilingPixelIndex] = this.textureData.ceilingTextureData32[texIndex];
-                
-                pixelsDrawn += 2;
-                
-                currentFloorX += floorStepX;
-                currentFloorY += floorStepY;
-            }
-        }
-    } else {
-        // Fallback: solid colors
-        ctx.fillStyle = '#1b1b1bff'; // Ceiling
-        ctx.fillRect(0, 0, this.width, this.precomputedData.halfHeight);
-        ctx.fillStyle = '#404040ff'; // Floor
-        ctx.fillRect(0, this.precomputedData.halfHeight, this.width, this.precomputedData.halfHeight);
-    }
-
+    this.renderFloorAndCeiling(floorX, floorY, actualAngleIndex);
     floorEnd = performance.now();
 
     // -- PRECOMPUTE RAY DIRECTIONS FIRST --
@@ -143,13 +42,119 @@ class Renderer {
 
     // -- THEN PRECOMPUTE WALL RENDERING DATA --
     wallStart = performance.now();
-    let wallStripesDrawn = 0;
+    const wallVectors = this.castWalls(explodedPlayerX, explodedPlayerY, playerDirX, playerDirY, rayDirs);
+    this.renderWalls(wallVectors);
+    wallEnd = performance.now();
 
+    // -- FINAL RENDER TO CANVAS --
+    ctx.putImageData(this.precomputedData.mainImageData, 0, 0);
+
+    // -- RENDER PERFORMANCE LOGGING --
+    const renderEnd = performance.now();
+    if (false) {
+      console.log(`=== RENDER PERFORMANCE ===`);
+      console.log(`Floor: ${(floorEnd - floorStart).toFixed(2)}ms (${this.width * (this.height - this.precomputedData.halfHeight - 1)} pixels)`);
+      console.log(`Walls: ${(wallEnd - wallStart).toFixed(2)}ms (${wallVectors.filter(v => v && v.valid).length} vertical strips)`);
+      console.log(`Total: ${(renderEnd - renderStart).toFixed(2)}ms`);
+      console.log(`FPS: ${(1000 / (renderEnd - renderStart)).toFixed(1)}`);
+      console.log(`===========================`);
+    }
+  }
+  
+  renderFloorAndCeiling(floorX, floorY, playerAngleIndex) {
+    const texWidth = this.textureData.floorTexWidth;
+    const texHeight = this.textureData.floorTexHeight;
+
+    if (this.textureData.floorTextureLoaded && this.textureData.ceilingTextureLoaded && 
+        this.textureData.floorTexture && this.textureData.ceilingTexture && this.precomputedData.mainBuffer) {
+      
+      // Precompute player direction once
+      const playerDirX = TrigTables.cos(playerAngleIndex);
+      const playerDirY = TrigTables.sin(playerAngleIndex);
+      
+      // Precompute values needed ONCE
+      const originalPlayerX = floorX;
+      const originalPlayerY = floorY;
+
+      // Precompute ray directions for cosine correction
+      const rayDirs = Raycaster.precomputeRayDirections(playerAngleIndex);
+
+      // Process floor rows (from middle+1 to bottom) and mirror to ceiling
+      for (let screenY = this.precomputedData.halfHeight + 1; screenY < this.height; screenY++) {
+        const rowIndex = screenY - this.precomputedData.halfHeight - 1;
+        
+        // Calculate corresponding ceiling row (mirror around horizon)
+        const ceilingScreenY = this.height - screenY - 1;
+
+        // Calculate buffer indices for both floor and ceiling rows
+        const floorRowStartIndex = screenY * this.width * 4;
+        const ceilingRowStartIndex = ceilingScreenY * this.width * 4;
+
+        // Process each column
+        for (let screenX = 0; screenX < this.width; screenX++) {
+          // Get ray direction for this column
+          const rayDir = rayDirs[screenX];
+          
+          // Calculate cosine of beta (angle between ray and player direction)
+          const cosBeta = rayDir.x * playerDirX + rayDir.y * playerDirY;
+          
+          // Skip if cosBeta is too small (avoid division by near-zero)
+          if (Math.abs(cosBeta) < 0.001) continue;
+          
+          // Apply cosine correction to get true perspective distance
+          const trueDistance = this.precomputedData.rowDistance[rowIndex] / cosBeta;
+          
+          // Calculate the actual world position using true distance and ray direction
+          const worldX = originalPlayerX + trueDistance * rayDir.x;
+          const worldY = originalPlayerY + trueDistance * rayDir.y;
+          
+          // Convert world coordinates to texture coordinates
+          const texX = Math.floor(worldX * texWidth);
+          const texY = Math.floor(worldY * texHeight);
+          
+          // Sample texture with wrapping
+          const finalTexX = this.textureData.sampleFloorX(texX);
+          const finalTexY = this.textureData.sampleFloorY(texY);
+          const texIndex = finalTexY * texWidth + finalTexX;
+          
+          // Write floor pixel
+          const floorPixelIndex = (floorRowStartIndex >> 2) + screenX;
+          this.precomputedData.mainBuffer32[floorPixelIndex] = this.textureData.floorTextureData32[texIndex];
+          
+          // Write ceiling pixel (mirrored)
+          const ceilingPixelIndex = (ceilingRowStartIndex >> 2) + screenX;
+          this.precomputedData.mainBuffer32[ceilingPixelIndex] = this.textureData.ceilingTextureData32[texIndex];
+        }
+      }
+    } else {
+      // Fallback: solid colors
+      const ceilingColor = 0x1b1b1bff;
+      const floorColor = 0x404040ff;
+      
+      // Fill ceiling (top half)
+      for (let y = 0; y < this.precomputedData.halfHeight; y++) {
+        for (let x = 0; x < this.width; x++) {
+          const pixelIndex = y * this.width + x;
+          this.precomputedData.mainBuffer32[pixelIndex] = ceilingColor;
+        }
+      }
+      
+      // Fill floor (bottom half)
+      for (let y = this.precomputedData.halfHeight; y < this.height; y++) {
+        for (let x = 0; x < this.width; x++) {
+          const pixelIndex = y * this.width + x;
+          this.precomputedData.mainBuffer32[pixelIndex] = floorColor;
+        }
+      }
+    }
+  }
+  
+  // Cast rays for walls
+  castWalls(explodedPlayerX, explodedPlayerY, playerDirX, playerDirY, rayDirs) {
     // Reuse preallocated array for performance
     const wallVectors = this.precomputedData.reusableWallVectors;
 
     for (let x = 0; x < this.width; x++) {
-      
       const rayDirX = rayDirs[x].x;
       const rayDirY = rayDirs[x].y;
       
@@ -205,8 +210,14 @@ class Renderer {
         color: null
       };
     }
-
-    // -- RENDER WALLS USING PRECOMPUTED DATA --
+    
+    return wallVectors;
+  }
+  
+  // Render walls using precomputed data
+  renderWalls(wallVectors) {
+    let wallStripesDrawn = 0;
+    
     for (let x = 0; x < this.width; x++) {
       const vector = wallVectors[x];
       if (!vector || !vector.valid) continue;
@@ -250,23 +261,8 @@ class Renderer {
       
       wallStripesDrawn++;
     }
-
-    wallEnd = performance.now();
-
-    // -- FINAL RENDER TO CANVAS --
-    ctx.putImageData(this.precomputedData.mainImageData, 0, 0);
-
-    // -- RENDER PERFORMANCE LOGGING --
-    const renderEnd = performance.now();
-    if (false) {
-      console.log(`=== RENDER PERFORMANCE ===`);
-      console.log(`Floor: ${(floorEnd - floorStart).toFixed(2)}ms (${this.width * (this.height - this.precomputedData.halfHeight - 1)} pixels)`);
-      console.log(`Walls: ${(wallEnd - wallStart).toFixed(2)}ms (${wallStripesDrawn} vertical strips)`);
-      console.log(`Total: ${(renderEnd - renderStart).toFixed(2)}ms`);
-      console.log(`FPS: ${(1000 / (renderEnd - renderStart)).toFixed(1)}`);
-      console.log(`===========================`);
-    }
     
+    return wallStripesDrawn;
   }
   
   // Update renderer with new texture data

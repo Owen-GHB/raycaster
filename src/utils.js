@@ -1,4 +1,5 @@
-// Utility functions for direction/angle conversion
+// Utility functions
+import { GAME_CONSTANTS } from './constants.js';
 
 // Convert direction to angle
 export function directionToAngle(direction) {

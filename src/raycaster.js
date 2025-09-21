@@ -156,9 +156,6 @@ class Raycaster {
       // cos(θ) = (rayDirX * playerDirX) + (rayDirY * playerDirY)
       const distCorrected = perpWallDist * ((rayDirX * playerDirX) + (rayDirY * playerDirY));
 
-      // ---------- texture coordinate (pushed + nudged) ----------
-      const pushBack = 0.08;
-
       let hitX, hitY;
       if (side === 0) { // EW wall
         hitX = mapX + (1 - stepX) / 2;
@@ -167,10 +164,6 @@ class Raycaster {
         hitX = actualX + perpWallDist * rayDirX;
         hitY = mapY + (1 - stepY) / 2;
       }
-
-      // apply push-back after the nudge
-      hitX -= pushBack * rayDirX;
-      hitY -= pushBack * rayDirY;
 
       // ----- map hit back to the original (pre-explosion) cell -----
       const origX = Math.floor(hitX / EXPLOSION_FACTOR);
