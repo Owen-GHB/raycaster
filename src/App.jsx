@@ -2,6 +2,7 @@ import { h } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import GameUIController from './GameUIController';
 import Controls from './controls';
+import PerformanceDisplay from './PerformanceDisplay';
 import { GAME_CONSTANTS } from './constants.js';
 
 export default function App() {
@@ -12,6 +13,11 @@ export default function App() {
   const animationRef = useRef(null);
   const lastFrameTimeRef = useRef(null);
   const [playerStats, setPlayerStats] = useState({ x: 0, y: 0, direction: 0 });
+  const [performanceMetrics, setPerformanceMetrics] = useState({ fps: 0, floorTime: 0, wallTime: 0, renderTime: 0 });
+  
+  // FPS calculation variables
+  const frameCountRef = useRef(0);
+  const lastFpsUpdateRef = useRef(performance.now());
 
   // Initialize game and controls
   useEffect(() => {
@@ -66,6 +72,29 @@ export default function App() {
       // Render minimap
       game.renderMinimap(minimapCtx);
       
+      // Calculate FPS
+      frameCountRef.current += 1;
+      const now = performance.now();
+      const timeSinceFpsUpdate = now - lastFpsUpdateRef.current;
+      
+      // Update FPS every second
+      if (timeSinceFpsUpdate >= 1000) {
+        const fps = Math.round((frameCountRef.current / timeSinceFpsUpdate) * 1000);
+        frameCountRef.current = 0;
+        lastFpsUpdateRef.current = now;
+        
+        // Get performance metrics from renderer
+        if (game && game.renderer) {
+          const rendererMetrics = game.renderer.getPerformanceMetrics();
+          setPerformanceMetrics({
+            fps: fps,
+            floorTime: rendererMetrics.floorTime,
+            wallTime: rendererMetrics.wallTime,
+            renderTime: rendererMetrics.renderTime
+          });
+        }
+      }
+      
       // Continue animation loop
       animationRef.current = requestAnimationFrame(gameLoop);
     };
@@ -110,6 +139,7 @@ export default function App() {
           <p>Y: {playerStats.y}</p>
           <p>Direction: {playerStats.direction}</p>
         </div>
+        <PerformanceDisplay performanceMetrics={performanceMetrics} />
       </div>
     </div>
   );

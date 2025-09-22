@@ -2,7 +2,6 @@
 
 import { GAME_CONSTANTS } from './constants.js';
 import Raycaster from './raycaster.js';
-import { getPlayerCenterCoordinate } from './utils.js';
 import { TrigTables } from './trigTables.js';
 
 // Use the explosion factor from constants
@@ -17,6 +16,11 @@ class Renderer {
     // Create aliases for commonly used properties for convenience
     this.width = precomputedData.width;
     this.height = precomputedData.height;
+    
+    // Performance metrics
+    this.lastFloorTime = 0;
+    this.lastWallTime = 0;
+    this.lastRenderTime = 0;
   }
   
   // Render the scene
@@ -48,6 +52,20 @@ class Renderer {
 
     // -- FINAL RENDER TO CANVAS --
     ctx.putImageData(this.precomputedData.mainImageData, 0, 0);
+    
+    // Store timing information
+    this.lastFloorTime = floorEnd - floorStart;
+    this.lastWallTime = wallEnd - wallStart;
+    this.lastRenderTime = performance.now() - renderStart;
+  }
+  
+  // Get performance metrics
+  getPerformanceMetrics() {
+    return {
+      floorTime: this.lastFloorTime,
+      wallTime: this.lastWallTime,
+      renderTime: this.lastRenderTime
+    };
   }
   
   renderFloorAndCeiling(floorX, floorY, playerAngleIndex) {
@@ -225,6 +243,7 @@ class Renderer {
           const texIndex = texY * this.textureData.wallTexWidth + finalTexX;
           let color = this.textureData.wallTextureData32[texIndex];
           
+          // Wall darkening
           if (side === 1) {
             color = ((color & 0xfefefe) >> 1) | (color & 0xff000000);
           }
