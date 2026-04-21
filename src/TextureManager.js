@@ -131,7 +131,7 @@ class TextureManager {
   loadTextures() {
     
     // Load wall texture
-    this.textures.wall = this.loadTexture('/wall.png', (texture) => {
+    this.textures.wall = this.loadTexture('./wall.png', (texture) => {
       this.loaded.wall = true;
       this.setupTexture('wall', texture);
     });
@@ -141,7 +141,7 @@ class TextureManager {
     };
     
     // Load floor texture
-    this.textures.floor = this.loadTexture('/floor.png', (texture) => {
+    this.textures.floor = this.loadTexture('./floor.png', (texture) => {
       this.loaded.floor = true;
       this.setupTexture('floor', texture);
     });
@@ -151,7 +151,7 @@ class TextureManager {
     };
     
     // Load ceiling texture
-    this.textures.ceiling = this.loadTexture('/ceiling.png', (texture) => {
+    this.textures.ceiling = this.loadTexture('./ceiling.png', (texture) => {
       this.loaded.ceiling = true;
       this.setupTexture('ceiling', texture);
     });
