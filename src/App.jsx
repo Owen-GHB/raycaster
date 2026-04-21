@@ -14,6 +14,7 @@ export default function App() {
   const lastFrameTimeRef = useRef(null);
   const [playerStats, setPlayerStats] = useState({ x: 0, y: 0, direction: 0 });
   const [performanceMetrics, setPerformanceMetrics] = useState({ fps: 0, floorTime: 0, wallTime: 0, renderTime: 0 });
+  const [isCanvasFocused, setIsCanvasFocused] = useState(false);
   
   // FPS calculation variables
   const frameCountRef = useRef(0);
@@ -27,14 +28,22 @@ export default function App() {
     canvas.height = GAME_CONSTANTS.CANVAS_HEIGHT;
     
     // Set up minimap canvas
-    minimapCanvas.width = 140;
-    minimapCanvas.height = 140;
+    minimapCanvas.width = 168;
+    minimapCanvas.height = 168;
     
     gameRef.current = new GameUIController(canvas.width, canvas.height);
     controlsRef.current = new Controls();
     
     // Focus the canvas to capture keyboard events
     canvas.focus();
+    setIsCanvasFocused(true); // Initially focused
+    
+    // Track focus events
+    const handleFocus = () => setIsCanvasFocused(true);
+    const handleBlur = () => setIsCanvasFocused(false);
+    
+    canvas.addEventListener('focus', handleFocus);
+    canvas.addEventListener('blur', handleBlur);
     
     // Start rendering immediately
     const gameLoop = (timestamp) => {
@@ -42,7 +51,7 @@ export default function App() {
         lastFrameTimeRef.current = timestamp;
       }
       
-      const deltaTime = (timestamp - lastFrameTimeRef.current) / 1000; // Convert to seconds
+      const deltaTime = (timestamp - lastFrameTimeRef.current) / 1000;
       lastFrameTimeRef.current = timestamp;
       
       const ctx = canvas.getContext('2d');
@@ -108,6 +117,8 @@ export default function App() {
       if (animationRef.current) {
         cancelAnimationFrame(animationRef.current);
       }
+      canvas.removeEventListener('focus', handleFocus);
+      canvas.removeEventListener('blur', handleBlur);
     };
   }, []);
 
@@ -120,26 +131,47 @@ export default function App() {
     controls.handleKeyDown(e, game);
   };
 
+  // Handle click on canvas to focus
+  const handleCanvasClick = () => {
+    canvasRef.current?.focus();
+  };
+
   return (
-    <div style={{ display: 'flex' }}>
-      <canvas 
-        ref={canvasRef} 
-        style={{ border: '1px solid #000' }} 
-        tabIndex={0}
-        onKeyDown={handleKeyDown}
-      />
-      <div style={{ marginLeft: '10px' }}>
+    <div>
+      <h1>Raycasting Demo</h1>
+      <div style={{ display: 'flex' }}>
         <canvas 
-          ref={minimapCanvasRef} 
-          style={{ border: '1px solid #000', marginBottom: '10px' }}
+          ref={canvasRef} 
+          style={{ 
+            outline: isCanvasFocused ? '2px inset #25394c' : '1px inset #25394c',
+            transition: 'border-color 0.2s'
+          }} 
+          tabIndex={0}
+          onKeyDown={handleKeyDown}
+          onClick={handleCanvasClick}
         />
-        <div style={{ height: '140px', border: '1px solid #000', padding: '10px' }}>
-          <h3>Player Stats</h3>
-          <p>X: {playerStats.x}</p>
-          <p>Y: {playerStats.y}</p>
-          <p>Direction: {playerStats.direction}</p>
+        <div style={{ marginLeft: '16px' }}>
+          <canvas 
+            ref={minimapCanvasRef} 
+            style={{ outline: '2px inset #25394c', marginBottom: '10px' }}
+          />
+          <div style={{ padding: '10px' }}>
+            <h3>Player Stats</h3>
+            <p>X: {playerStats.x.toFixed(2)}</p>
+            <p>Y: {playerStats.y.toFixed(2)}</p>
+            <p>Direction: {playerStats.direction}</p>
+          </div>
+          <PerformanceDisplay performanceMetrics={performanceMetrics} />
         </div>
-        <PerformanceDisplay performanceMetrics={performanceMetrics} />
+      </div>
+      <div>
+        {isCanvasFocused ? (
+          <p>Use arrow keys to move and turn. Shift + arrow keys to strafe.</p>
+        ) : (
+          <p>
+            Click on the picture above to activate controls
+          </p>
+        )}
       </div>
     </div>
   );

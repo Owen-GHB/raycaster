@@ -4,9 +4,7 @@ import { h } from 'preact';
 
 export default function PerformanceDisplay({ performanceMetrics }) {
   return (
-    <div style={{ 
-      height: '140px', 
-      border: '1px solid #000', 
+    <div style={{  
       padding: '10px',
       fontFamily: 'monospace',
       fontSize: '12px'

@@ -39,7 +39,7 @@ class GameUIController {
     this.textureManager.loadTextures();
     
     // Initialize minimap
-    this.minimap = new Minimap(140, 140);
+    this.minimap = new Minimap(168, 168);
     
     // Initialize command processor
     this.commandProcessor = new CommandProcessor(this.engine, (response) => {

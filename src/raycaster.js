@@ -15,7 +15,7 @@ const verticalWalls = explodeVerticalWalls(originalVerticalWalls);
 
 class Raycaster {
   // Cache for last player angle and ray directions to avoid redundant calculations
-  static lastPlayerAngle = null;
+  static lastPlayerAngleIndex = null;
   static cachedRayDirs = null;
 
   static precomputeRayDirections(playerAngleIndex, relativeCosTable, relativeSinTable) { // Add relative angle tables as parameters
