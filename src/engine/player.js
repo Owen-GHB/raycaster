@@ -23,8 +23,8 @@ function getGridDeltaForDirection(direction) {
 class Player {
   constructor() {
     // Player position (grid-based) in original grid coordinates
-    this.x = 1;
-    this.y = 1;
+    this.x = 0;
+    this.y = 3;
     this.direction = DIRECTIONS.EAST; // EAST = 0 degrees
   }
   
